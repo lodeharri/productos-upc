@@ -51,7 +51,8 @@ La tabla completa de requisitos inseguros, su riesgo y la mejora concreta está 
 
 - `prompts/01-brief.md` — prompts iniciales: diagnóstico, decisiones y arranque.
 - `prompts/02-evolucion.md` — prompts de paginación, filtros, modal, tabla, documentación y entrega.
+- `prompts/03-conversacion.md` — extractos literales de los prompts y la conversación.
 - `planes/01-arquitectura.md` — diseño y decisiones.
 - `planes/02-verificacion.md` — evidencia de pruebas ejecutadas.
 
-Los textos literales de las instrucciones posteriores están en `odd/tasks/catalogo-productos-upc.md` (L9, L12 y L14).
+Los textos literales también quedaron registrados en `odd/tasks/catalogo-productos-upc.md` (L9, L12 y L14).
