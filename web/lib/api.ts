@@ -1,5 +1,6 @@
 import type {
   Category,
+  Paginated,
   Product,
   ProductPayload,
   SubCategory,
@@ -131,8 +132,25 @@ export async function login(
   return data.accessToken as string;
 }
 
-export function getProducts(): Promise<Product[]> {
-  return request<Product[]>('/products');
+export interface ProductQuery {
+  page?: number;
+  limit?: number;
+  categoryCode?: string;
+  subCategoryCode?: string;
+  upcCode?: string;
+}
+
+export function getProducts(query: ProductQuery = {}): Promise<Paginated<Product>> {
+  const params = new URLSearchParams();
+
+  if (query.page) params.set('page', String(query.page));
+  if (query.limit) params.set('limit', String(query.limit));
+  if (query.categoryCode) params.set('categoryCode', query.categoryCode);
+  if (query.subCategoryCode) params.set('subCategoryCode', query.subCategoryCode);
+  if (query.upcCode) params.set('upcCode', query.upcCode);
+
+  const suffix = params.toString() ? `?${params.toString()}` : '';
+  return request<Paginated<Product>>(`/products${suffix}`);
 }
 
 export function getProduct(id: number | string): Promise<Product> {

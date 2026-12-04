@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Button } from '../components/ui';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
@@ -37,12 +38,10 @@ export default function HomePage() {
         </p>
 
         <div className="actions">
-          <a className="button primary" href="/login">
+          <Button href="/login" variant="primary">
             Iniciar sesión
-          </a>
-          <a className="button" href="/products">
-            Ver catálogo
-          </a>
+          </Button>
+          <Button href="/products">Ver catálogo</Button>
         </div>
       </section>
 

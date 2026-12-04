@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Alert, Button, Field } from '../../components/ui';
 import { ApiError, login } from '../../lib/api';
 import { useSession } from '../../lib/session';
 
@@ -58,32 +59,32 @@ export default function LoginPage() {
         </div>
 
         <div className="demo-buttons">
-          <button
+          <Button
             type="button"
-            className="button small"
+            size="sm"
             onClick={() => {
               setUsername(DEMO.admin.username);
               setPassword(DEMO.admin.password);
             }}
           >
             Usar admin
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="button small"
+            size="sm"
             onClick={() => {
               setUsername(DEMO.manager.username);
               setPassword(DEMO.manager.password);
             }}
           >
             Usar manager
-          </button>
+          </Button>
         </div>
 
         <form onSubmit={handleSubmit} className="form">
-          <label className="field">
-            <span>Usuario</span>
+          <Field label="Usuario" htmlFor="username">
             <input
+              id="username"
               type="email"
               autoComplete="username"
               value={username}
@@ -91,11 +92,11 @@ export default function LoginPage() {
               placeholder="admin@prueba.local"
               required
             />
-          </label>
+          </Field>
 
-          <label className="field">
-            <span>Contraseña</span>
+          <Field label="Contraseña" htmlFor="password">
             <input
+              id="password"
               type="password"
               autoComplete="current-password"
               value={password}
@@ -103,17 +104,13 @@ export default function LoginPage() {
               placeholder="••••••••"
               required
             />
-          </label>
+          </Field>
 
-          {error ? <p className="alert error">{error}</p> : null}
+          {error ? <Alert tone="error">{error}</Alert> : null}
 
-          <button
-            type="submit"
-            className="button primary wide"
-            disabled={submitting}
-          >
+          <Button type="submit" variant="primary" fullWidth disabled={submitting}>
             {submitting ? 'Entrando…' : 'Entrar'}
-          </button>
+          </Button>
         </form>
 
         <p className="hint">

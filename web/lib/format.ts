@@ -6,6 +6,15 @@ export function formatUtc(value: string | null | undefined): string {
   return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
 }
 
+export function formatUtcShort(value: string | null | undefined): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  const iso = date.toISOString();
+  // La columna de la tabla ya indica UTC; se omite para no ensanchar.
+  return `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
+}
+
 export function isoToLocalInput(value: string | null | undefined): string {
   if (!value) return '';
   const date = new Date(value);

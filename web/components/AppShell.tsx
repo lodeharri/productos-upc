@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from '../lib/session';
+import { Badge, Button } from './ui';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, signOut } = useSession();
@@ -27,11 +28,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           {user ? (
             <>
-              <span className={`role role-${user.role}`}>{user.role}</span>
+              <Badge tone={user.role}>{user.role}</Badge>
               <span className="user">{user.username}</span>
-              <button className="button small" onClick={handleLogout}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={handleLogout}
+              >
                 Cerrar sesión
-              </button>
+              </Button>
             </>
           ) : null}
         </nav>

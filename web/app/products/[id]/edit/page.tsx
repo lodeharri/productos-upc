@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { AppShell } from '../../../../components/AppShell';
+import { Alert, PageHeader } from '../../../../components/ui';
 import { ApiError, getProduct } from '../../../../lib/api';
 import { useProtected } from '../../../../lib/session';
 import type { Product } from '../../../../lib/types';
@@ -19,7 +21,9 @@ export default function EditProductPage() {
       setProduct(await getProduct(params.id));
     } catch (cause) {
       setError(
-        cause instanceof ApiError ? cause.message : 'No se pudo cargar el producto',
+        cause instanceof ApiError
+          ? cause.message
+          : 'No se pudo cargar el producto',
       );
     }
   }, [params.id]);
@@ -38,13 +42,13 @@ export default function EditProductPage() {
 
   return (
     <AppShell>
-      <section className="page-heading">
-        <div>
-          <span className="eyebrow">Catálogo</span>
-          <h1>Editar producto</h1>
-        </div>
-      </section>
-      {error ? <p className="alert error">{error}</p> : null}
+      <div className="breadcrumb">
+        <Link className="link" href="/products">
+          ← Volver al catálogo
+        </Link>
+      </div>
+      <PageHeader eyebrow="Catálogo" title="Editar producto" />
+      {error ? <Alert tone="error">{error}</Alert> : null}
       {product ? (
         <ProductForm mode="edit" product={product} />
       ) : (

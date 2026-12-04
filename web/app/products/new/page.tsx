@@ -1,6 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { AppShell } from '../../../components/AppShell';
+import { PageHeader } from '../../../components/ui';
 import { useProtected } from '../../../lib/session';
 import { ProductForm } from '../ProductForm';
 
@@ -17,12 +19,12 @@ export default function NewProductPage() {
 
   return (
     <AppShell>
-      <section className="page-heading">
-        <div>
-          <span className="eyebrow">Catálogo</span>
-          <h1>Nuevo producto</h1>
-        </div>
-      </section>
+      <div className="breadcrumb">
+        <Link className="link" href="/products">
+          ← Volver al catálogo
+        </Link>
+      </div>
+      <PageHeader eyebrow="Catálogo" title="Nuevo producto" />
       <ProductForm mode="create" />
     </AppShell>
   );

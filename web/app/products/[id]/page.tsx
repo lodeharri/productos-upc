@@ -3,11 +3,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import {
+  Alert,
+  Badge,
+  Button,
+  ConfirmDialog,
+  PageHeader,
+} from '../../../components/ui';
+import { AppShell } from '../../../components/AppShell';
 import { ApiError, deleteProduct, getProduct } from '../../../lib/api';
 import { formatUtc } from '../../../lib/format';
 import { useProtected } from '../../../lib/session';
 import type { Product } from '../../../lib/types';
-import { AppShell } from '../../../components/AppShell';
 
 export default function ProductDetailPage() {
   const params = useParams<{ id: string }>();
@@ -16,13 +23,17 @@ export default function ProductDetailPage() {
   const [product, setProduct] = useState<Product | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setProduct(await getProduct(params.id));
     } catch (cause) {
       setError(
-        cause instanceof ApiError ? cause.message : 'No se pudo cargar el producto',
+        cause instanceof ApiError
+          ? cause.message
+          : 'No se pudo cargar el producto',
       );
     } finally {
       setLoading(false);
@@ -35,7 +46,8 @@ export default function ProductDetailPage() {
 
   async function handleDelete() {
     if (!product) return;
-    if (!window.confirm(`¿Eliminar "${product.upcDescription}"?`)) return;
+
+    setDeleting(true);
     try {
       await deleteProduct(product.id);
       router.replace('/products?success=deleted');
@@ -43,6 +55,9 @@ export default function ProductDetailPage() {
       setError(
         cause instanceof ApiError ? cause.message : 'No se pudo eliminar',
       );
+      setConfirmOpen(false);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -56,26 +71,33 @@ export default function ProductDetailPage() {
 
   return (
     <AppShell>
-      <section className="page-heading">
-        <div>
-          <Link className="link" href="/products">
-            ← Volver al catálogo
-          </Link>
-          <h1>{product?.upcDescription || 'Detalle del producto'}</h1>
-        </div>
-        {user.role === 'admin' && product ? (
-          <div className="heading-actions">
-            <Link className="button" href={`/products/${product.id}/edit`}>
-              Editar
-            </Link>
-            <button className="button danger" onClick={handleDelete}>
-              Eliminar
-            </button>
-          </div>
-        ) : null}
-      </section>
+      <div className="breadcrumb">
+        <Link className="link" href="/products">
+          ← Volver al catálogo
+        </Link>
+      </div>
 
-      {error ? <p className="alert error">{error}</p> : null}
+      <PageHeader
+        eyebrow="Detalle del producto"
+        title={product?.upcDescription || 'Detalle del producto'}
+        description={product ? <code>{product.upcCode}</code> : undefined}
+        actions={
+          user.role === 'admin' && product ? (
+            <>
+              <Button href={`/products/${product.id}/edit`}>Editar</Button>
+              <Button
+                type="button"
+                variant="danger"
+                onClick={() => setConfirmOpen(true)}
+              >
+                Eliminar
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
+
+      {error ? <Alert tone="error">{error}</Alert> : null}
       {loading ? <p className="muted">Cargando producto…</p> : null}
 
       {product ? (
@@ -118,12 +140,36 @@ export default function ProductDetailPage() {
             <div>
               <dt>Estado</dt>
               <dd>
-                <span className="badge">{product.status}</span>
+                <Badge
+                  tone={product.status === 'ACTIVE' ? 'success' : 'neutral'}
+                >
+                  {product.status}
+                </Badge>
               </dd>
             </div>
           </dl>
         </section>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Eliminar producto"
+        description={
+          product ? (
+            <>
+              ¿Seguro que quieres eliminar{' '}
+              <strong>{product.upcDescription || product.upcCode}</strong>? Esta
+              acción no se puede deshacer.
+            </>
+          ) : undefined
+        }
+        confirmLabel="Eliminar producto"
+        busy={deleting}
+        onCancel={() => {
+          if (!deleting) setConfirmOpen(false);
+        }}
+        onConfirm={handleDelete}
+      />
     </AppShell>
   );
 }

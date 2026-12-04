@@ -13,6 +13,18 @@ export interface Product {
   status: string;
 }
 
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface Paginated<T> {
+  data: T[];
+  meta: PaginationMeta;
+}
+
 export interface Category {
   code: string;
 }

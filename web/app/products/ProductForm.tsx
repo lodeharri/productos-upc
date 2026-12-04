@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Alert, Button, Field } from '../../components/ui';
 import {
   ApiError,
   createProduct,
@@ -131,11 +131,9 @@ export function ProductForm({ mode, product }: ProductFormProps) {
 
     setSaving(true);
     try {
-      const all = await getProducts();
       const upc = values.upcCode.trim();
-      const duplicate = all.find(
-        (item) => item.upcCode === upc && item.id !== product?.id,
-      );
+      const matches = await getProducts({ upcCode: upc, limit: 1 });
+      const duplicate = matches.data.find((item) => item.id !== product?.id);
 
       if (duplicate) {
         setErrors((current) => ({
@@ -162,7 +160,9 @@ export function ProductForm({ mode, product }: ProductFormProps) {
         await updateProduct(product.id, payload);
       }
 
-      router.push(`/products?success=${mode === 'create' ? 'created' : 'updated'}`);
+      router.push(
+        `/products?success=${mode === 'create' ? 'created' : 'updated'}`,
+      );
     } catch (cause) {
       if (cause instanceof ApiError) {
         setApiError(
@@ -176,15 +176,19 @@ export function ProductForm({ mode, product }: ProductFormProps) {
     }
   }
 
-  const subCategoriesDisabled =
-    !values.categoryCode || subCategories.length === 0;
+  const subCategoriesDisabled = !values.categoryCode || !subCategories.length;
 
   return (
     <form className="form card" onSubmit={handleSubmit} noValidate>
       <div className="form-grid">
-        <label className="field span-2">
-          <span>Descripción *</span>
+        <Field
+          label="Descripción *"
+          htmlFor="upcDescription"
+          error={errors.upcDescription}
+          className="span-2"
+        >
           <input
+            id="upcDescription"
             value={values.upcDescription}
             onChange={(event) =>
               setField('upcDescription', event.target.value)
@@ -192,28 +196,26 @@ export function ProductForm({ mode, product }: ProductFormProps) {
             maxLength={120}
             placeholder="Ej. Leche Entera 1L"
           />
-          {errors.upcDescription ? (
-            <small className="field-error">{errors.upcDescription}</small>
-          ) : null}
-        </label>
+        </Field>
 
-        <label className="field">
-          <span>UPC *</span>
+        <Field label="UPC *" htmlFor="upcCode" error={errors.upcCode}>
           <input
+            id="upcCode"
             value={values.upcCode}
             onChange={(event) => setField('upcCode', event.target.value)}
             inputMode="numeric"
             maxLength={12}
             placeholder="12 dígitos"
           />
-          {errors.upcCode ? (
-            <small className="field-error">{errors.upcCode}</small>
-          ) : null}
-        </label>
+        </Field>
 
-        <label className="field">
-          <span>Categoría *</span>
+        <Field
+          label="Categoría *"
+          htmlFor="categoryCode"
+          error={errors.categoryCode}
+        >
           <select
+            id="categoryCode"
             value={values.categoryCode}
             onChange={(event) => handleCategoryChange(event.target.value)}
           >
@@ -224,14 +226,15 @@ export function ProductForm({ mode, product }: ProductFormProps) {
               </option>
             ))}
           </select>
-          {errors.categoryCode ? (
-            <small className="field-error">{errors.categoryCode}</small>
-          ) : null}
-        </label>
+        </Field>
 
-        <label className="field">
-          <span>Subcategoría *</span>
+        <Field
+          label="Subcategoría *"
+          htmlFor="subCategoryCode"
+          error={errors.subCategoryCode}
+        >
           <select
+            id="subCategoryCode"
             value={values.subCategoryCode}
             onChange={(event) =>
               setField('subCategoryCode', event.target.value)
@@ -249,50 +252,49 @@ export function ProductForm({ mode, product }: ProductFormProps) {
               </option>
             ))}
           </select>
-          {errors.subCategoryCode ? (
-            <small className="field-error">{errors.subCategoryCode}</small>
-          ) : null}
-        </label>
+        </Field>
 
-        <label className="field">
-          <span>Fecha de alta *</span>
+        <Field
+          label="Fecha de alta *"
+          htmlFor="dateAdded"
+          error={errors.dateAdded}
+        >
           <input
+            id="dateAdded"
             type="datetime-local"
             value={values.dateAdded}
             onChange={(event) => setField('dateAdded', event.target.value)}
           />
-          {errors.dateAdded ? (
-            <small className="field-error">{errors.dateAdded}</small>
-          ) : null}
-        </label>
+        </Field>
 
-        <label className="field">
-          <span>Fecha de modificación *</span>
+        <Field
+          label="Fecha de modificación *"
+          htmlFor="updatedDate"
+          error={errors.updatedDate}
+        >
           <input
+            id="updatedDate"
             type="datetime-local"
             value={values.updatedDate}
             onChange={(event) => setField('updatedDate', event.target.value)}
           />
-          {errors.updatedDate ? (
-            <small className="field-error">{errors.updatedDate}</small>
-          ) : null}
-        </label>
+        </Field>
 
-        <label className="field">
-          <span>Alta por</span>
+        <Field label="Alta por" htmlFor="addedBy">
           <input
+            id="addedBy"
             value={values.addedBy}
             onChange={(event) => setField('addedBy', event.target.value)}
           />
-        </label>
+        </Field>
 
-        <label className="field">
-          <span>Modificado por</span>
+        <Field label="Modificado por" htmlFor="modifiedBy">
           <input
+            id="modifiedBy"
             value={values.modifiedBy}
             onChange={(event) => setField('modifiedBy', event.target.value)}
           />
-        </label>
+        </Field>
       </div>
 
       <p className="hint">
@@ -300,19 +302,17 @@ export function ProductForm({ mode, product }: ProductFormProps) {
         La subcategoría se filtra según la categoría elegida.
       </p>
 
-      {apiError ? <p className="alert error">{apiError}</p> : null}
+      {apiError ? <Alert tone="error">{apiError}</Alert> : null}
 
       <div className="form-actions">
-        <button type="submit" className="button primary" disabled={saving}>
+        <Button type="submit" variant="primary" disabled={saving}>
           {saving
             ? 'Guardando…'
             : mode === 'create'
               ? 'Crear producto'
               : 'Guardar cambios'}
-        </button>
-        <Link className="button" href="/products">
-          Cancelar
-        </Link>
+        </Button>
+        <Button href="/products">Cancelar</Button>
       </div>
     </form>
   );
