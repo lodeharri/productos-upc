@@ -32,10 +32,10 @@ Branch: `main` · Delivery: repo público en GitHub (`lodeharri/productos-upc`) 
 | T4 | S7, S8, S9, S10 | inline | completed | `beb87af` |
 | T5 | S11 | inline | completed | `2bdffec` |
 | T6 | S14 | inline | completed | `295fa74` |
-| T7 | S13 | inline | completed | docs commit |
-| T8 | S15 | inline | completed | working tree (sin commit) |
-| T9 | S16 | inline | completed | working tree (sin commit) |
-| T10 | S17 | inline | completed | working tree (sin commit) |
+| T7 | S13 | inline | completed | `dea7fa7` |
+| T8 | S15 | inline | completed | `a008c97`, `74d928d` |
+| T9 | S16 | inline | completed | `74d928d` |
+| T10 | S17 | inline | completed | `74d928d` |
 
 ## Log
 
@@ -54,3 +54,4 @@ Branch: `main` · Delivery: repo público en GitHub (`lodeharri/productos-upc`) 
 - **L13:** Implementado S17. Verificación Playwright: cambiar categoría/subcategoría → 0 peticiones a `/products`; pulsar Filtrar → 1 petición; BEB → 38 productos, BEB-AGU → 10; tabla visible durante la carga con indicador “Actualizando…”; `window.__noReload` persiste; subcategorías cacheadas (1 petición por categoría); Limpiar filtros vuelve a 116 y URL sin filtros; BEB página 2 → 8 filas.
 - **L14 (2026-12-04):** “Perfecto, quedo documentado lo realizado y por que? como por ejemplo, se implemento la paginacion por si en algun momento se llena de datos no traiga todo de una consulta y pegue el sistema, o los filtros para evitar llamados innecesarios a los endpoints etc”
 - **L15:** Documentado el porqué en `README.md` → “Paginación, filtros y experiencia de uso”: paginación para no traer todo el catálogo, filtros server-side para que la paginación sea correcta, botón Filtrar para evitar peticiones por cada cambio, caché de subcategorías, tabla sin desmontar para evitar parpadeo y URL como estado compartible. Enlazado desde `ia/README.md` y resumido en S15/S16/S17.
+- **L16:** Commits creados y publicados: `a008c97` (API paginada/filtros), `74d928d` (UI atómica, filtros explícitos y modal) y `dea7fa7` (documentación). Push a `origin/main` en `https://github.com/lodeharri/productos-upc`.
