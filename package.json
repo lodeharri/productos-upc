@@ -1,0 +1,17 @@
+{
+  "name": "productos-upc",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.33.4",
+  "scripts": {
+    "install:all": "pnpm --dir api install && pnpm --dir web install",
+    "dev:api": "pnpm --dir api start:dev",
+    "dev:web": "pnpm --dir web dev",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:reset": "docker compose down -v",
+    "seed": "pnpm --dir api seed",
+    "compose:up": "docker compose up --build",
+    "compose:down": "docker compose down"
+  }
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.log
+.DS_Store
+*.tsbuildinfo
+api/prisma/*.db
+api/prisma/*.db-journal
+web/.next/
+web/next-env.d.ts

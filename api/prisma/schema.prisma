@@ -1,0 +1,82 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  admin
+  manager
+}
+
+enum ProductStatus {
+  ACTIVE
+  NEEDS_REVIEW
+}
+
+model Category {
+  id            Int           @id @default(autoincrement())
+  code          String        @unique
+  subCategories SubCategory[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model SubCategory {
+  id         Int       @id @default(autoincrement())
+  code       String    @unique
+  categoryId Int
+  category   Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  products   Product[]
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([categoryId])
+}
+
+model Product {
+  id             Int           @id @default(autoincrement())
+  sourceLine     Int?          @unique
+  sourceId       Int?
+  upcCode        BigInt?
+  upcDescription String
+  subCategoryId  Int?
+  subCategory    SubCategory?  @relation(fields: [subCategoryId], references: [id], onDelete: SetNull)
+  dateAdded      DateTime?
+  updatedDate    DateTime?
+  addedBy        String
+  modifiedBy     String
+  status         ProductStatus @default(ACTIVE)
+  warnings       Json?
+  rawData        Json?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([upcCode])
+  @@index([status])
+  @@index([subCategoryId])
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  username  String   @unique
+  password  String
+  role      Role
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ImportRun {
+  id          Int       @id @default(autoincrement())
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+  totalRows   Int
+  inserted    Int
+  updated     Int
+  active      Int
+  needsReview Int
+  report      Json?
+}
