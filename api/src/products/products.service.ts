@@ -4,10 +4,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ProductStatus } from '@prisma/client';
+import { Prisma, ProductStatus } from '@prisma/client';
 import { JwtPayload } from '../auth/jwt.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateProductDto } from './dto/create-product.dto';
+import { ProductQueryDto } from './dto/product-query.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 
 const productInclude = {
@@ -37,13 +38,52 @@ type ProductWithRelations = {
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll() {
-    const products = await this.prisma.product.findMany({
-      where: { status: ProductStatus.ACTIVE },
-      include: productInclude,
-      orderBy: { id: 'asc' },
-    });
-    return products.map((product) => this.toResponse(product));
+  async findAll(query: ProductQueryDto) {
+    const page = query.page && query.page > 0 ? query.page : 1;
+    const limit =
+      query.limit && query.limit > 0 ? Math.min(query.limit, 100) : 30;
+    const categoryCode = query.categoryCode?.trim().toUpperCase();
+    const subCategoryCode = query.subCategoryCode?.trim().toUpperCase();
+
+    const where: Prisma.ProductWhereInput = {
+      status: ProductStatus.ACTIVE,
+    };
+
+    if (categoryCode || subCategoryCode) {
+      where.subCategory = {
+        is: {
+          ...(subCategoryCode ? { code: subCategoryCode } : {}),
+          ...(categoryCode
+            ? { category: { is: { code: categoryCode } } }
+            : {}),
+        },
+      };
+    }
+
+    if (query.upcCode) {
+      where.upcCode = BigInt(query.upcCode);
+    }
+
+    const [total, products] = await this.prisma.$transaction([
+      this.prisma.product.count({ where }),
+      this.prisma.product.findMany({
+        where,
+        include: productInclude,
+        orderBy: { id: 'asc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ]);
+
+    return {
+      data: products.map((product) => this.toResponse(product)),
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    };
   }
 
   async findOne(id: number) {
