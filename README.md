@@ -62,9 +62,9 @@ docker compose up -d db
 # 2. API
 cd api
 pnpm install
-pnpm prisma migrate dev
+pnpm prisma migrate deploy   # aplica las migraciones versionadas
 pnpm seed
-pnpm start:dev          # http://localhost:3000
+pnpm start:dev               # http://localhost:3000
 
 # 3. Front (otra terminal)
 cd web
@@ -73,6 +73,8 @@ pnpm dev                # http://localhost:3001
 ```
 
 > Node 22 LTS (ver `.nvmrc`). Con `nvm`: `nvm use`.
+>
+> El índice único parcial de UPC se crea con SQL en la migración inicial porque Prisma no lo modela en el schema. Por eso el flujo normal es `migrate deploy`; si cambias el schema, revisa que una nueva migración no elimine ese índice.
 
 ### Carga inicial
 
