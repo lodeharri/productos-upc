@@ -23,16 +23,21 @@ Branch: `main` · Delivery: repo público en GitHub (`lodeharri/productos-upc`) 
 
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
-| T1 | S1, S12, S13 | inline | completed | `chore: initialize monorepo, docs and docker environment` |
-| T2 | S2, S3 | inline | pending | — |
-| T3 | S4, S5, S6 | inline | pending | — |
-| T4 | S7, S8, S9, S10 | inline | pending | — |
-| T5 | S11 | inline | pending | — |
-| T6 | S14 | inline | pending | — |
-| T7 | S13 | inline | pending | — |
+| T1 | S1, S12, S13 | inline | completed | `9404e4d` |
+| T2 | S2, S3 | inline | completed | `9404e4d` |
+| T3 | S4, S5, S6 | inline | completed | `beb87af` |
+| T4 | S7, S8, S9, S10 | inline | completed | `beb87af` |
+| T5 | S11 | inline | completed | `2bdffec` |
+| T6 | S14 | inline | completed | `295fa74` |
+| T7 | S13 | inline | completed | docs commit |
 
 ## Log
 
 - **L1 (2026-12-04):** “Crea una carpeta nueva en esta ruta que es en la que vamos a iniciar todo, en esta puedes añadir el docker compose y podriamos incluir levantar el back y el front tambien con dokcer de forma sencilla para agilizar la revision, cada desicion importante la mencionas aca y la explicas al igual que las malas practicas que exige el documento y como se solucionarian, haz los commits estrategicos sin exagerar, revisa si puedes crear el repo obligatorio en github de lodeharri para seguir las recomendaciones de la prueba”
 - **L2:** Se elige Prisma por migraciones reproducibles y seed idempotente. Se elige `docker compose` con build de producción para revisión en un comando.
 - **L3:** El CSV contiene 120 filas y anomalías deliberadas (duplicados, UPC inválidos, campos vacíos, fecha no ISO, fila desplazada). Decisión: conservar todas las filas con `status` y `rawData`; exponer solo `ACTIVE`; índice único parcial sobre UPC activo.
+- **L4:** Verificación de la carga: 120 filas → 116 `ACTIVE` + 4 `NEEDS_REVIEW`; 5 categorías, 17 subcategorías; segunda ejecución con `inserted: 0, updated: 120`.
+- **L5:** Contrato de API verificado: login admin/manager, 401 sin token/secreto/token inválido, 403 de manager en POST y en `GET .../delete`, 400 de validación, 404 inexistente, 409 UPC duplicado, 201/200 de create/update, 200 de delete.
+- **L6:** El navegador no permite body en `GET`; el borrado definido como `GET /products/:id/delete` usa `Authorization: Bearer`. El guard acepta header y body.
+- **L7:** `docker compose up --build` validado: API `/health` 200, Front 200 en `/`, `/login`, `/products`, `/products/new`, `/products/1` y `/products/1/edit`; CORS preflight 204 con `X-Jwt-Secret` permitido.
+- **L8:** Repositorio público creado en `https://github.com/lodeharri/productos-upc` y primer push de la rama `main`.

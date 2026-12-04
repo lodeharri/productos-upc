@@ -4,6 +4,18 @@ Prueba técnica full-stack: cargar un catálogo desde `data/productos.csv`, expo
 
 **Stack obligatorio:** NestJS (API) · Next.js/React (Front) · PostgreSQL 16.
 
+**Repositorio:** https://github.com/lodeharri/productos-upc
+
+## Funcionalidad implementada
+
+- [x] HU-01 · Catálogo en Categoría → Subcategoría → Producto y carga idempotente del CSV.
+- [x] HU-02 · CRUD de productos (API + Front), validaciones, detalle y confirmación de borrado.
+- [x] HU-03 · Login con JWT HS256, `X-Jwt-Secret`, token en `localStorage` y logout.
+- [x] HU-04 · Manager solo consulta; permisos aplicados en la API (403) y UI sin acciones.
+- [x] HU-E1 · Tests Jest de campos obligatorios, UPC único, login y roles.
+- [x] HU-E2 · `GET /health` con estado de API y base de datos; usado por el healthcheck de Docker.
+- [x] HU-E3 · Selección dependiente Categoría → Subcategoría en el formulario.
+
 ---
 
 ## Inicio rápido (Docker)
@@ -75,6 +87,19 @@ La carga es idempotente: se puede ejecutar varias veces sin duplicar productos. 
 
 ---
 
+## Pruebas
+
+```bash
+cd api
+pnpm test
+```
+
+Cubren: campos obligatorios (`upcCode`, `categoryCode`, `subCategoryCode`), UPC único, login (usuario/contraseña/secreto) y permisos por rol. **15 tests, 4 suites.**
+
+También se verificó el contrato completo con la API levantada: 401 sin token, 403 para manager en mutaciones, 400 de validación, 404 de producto inexistente, 409 de UPC duplicado y 201/200 en creación/edición.
+
+---
+
 ## Estructura
 
 ```
@@ -135,6 +160,15 @@ Se eligió **Prisma** por migraciones reproducibles y seed idempotente con `upse
 - `docker compose up --build` levanta DB + API + Front.
 - La API aplica migraciones y ejecuta el seed al iniciar (idempotente).
 - El Front se construye con `output: 'standalone'`.
+- `GET /health` se usa como healthcheck del servicio `api`.
+
+### Borrado vía `GET`
+
+El enunciado define el borrado como `GET /products/:id/delete`. Un navegador **no permite enviar body en un GET**, así que el Front manda el token en `Authorization: Bearer` para ese caso. El guard de la API acepta header o body, de modo que el contrato se cumple sin romper la plataforma web. Está documentado como adaptación necesaria.
+
+### Re-ejecutar la carga
+
+La carga se ejecuta al iniciar el contenedor de la API y también con `pnpm seed` o `POST /load`. Como el CSV es la fuente oficial, volver a ejecutarla restaura los registros del archivo; es idempotente y no duplica.
 
 ---
 
