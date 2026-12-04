@@ -1,0 +1,68 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Put,
+  UseGuards,
+} from '@nestjs/common';
+import { Role } from '@prisma/client';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { JwtPayload } from '../auth/jwt.service';
+import { CreateProductDto } from './dto/create-product.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
+import { ProductsService } from './products.service';
+
+@Controller('products')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class ProductsController {
+  constructor(private readonly products: ProductsService) {}
+
+  @Get()
+  findAll() {
+    return this.products.findAll();
+  }
+
+  @Get(':id')
+  findOne(@Param('id', ParseIntPipe) id: number) {
+    return this.products.findOne(id);
+  }
+
+  @Post()
+  @Roles(Role.admin)
+  create(@Body() dto: CreateProductDto, @CurrentUser() user: JwtPayload) {
+    return this.products.create(dto, user);
+  }
+
+  @Put(':id')
+  @Roles(Role.admin)
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateProductDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.products.update(id, dto, user);
+  }
+
+  @Patch(':id')
+  @Roles(Role.admin)
+  patch(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateProductDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.products.update(id, dto, user);
+  }
+
+  @Get(':id/delete')
+  @Roles(Role.admin)
+  remove(@Param('id', ParseIntPipe) id: number) {
+    return this.products.remove(id);
+  }
+}

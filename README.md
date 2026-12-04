@@ -160,13 +160,13 @@ El PDF pide un esquema de autenticación **deliberadamente inseguro**. Se implem
 |---|---|---|
 | `GET` | `/health` | Implementado |
 | `POST` | `/load` | Implementado (sin token) |
-| `GET` | `/auth/login` | En implementación |
-| `GET` | `/products`, `/products/:id` | En implementación |
-| `POST` | `/products` | En implementación |
-| `PUT/PATCH` | `/products/:id` | En implementación |
-| `GET` | `/products/:id/delete` | En implementación |
-| `GET` | `/categories` | En implementación |
-| `GET` | `/categories/:categoryCode/subcategories` | En implementación |
+| `GET` | `/auth/login` | Implementado |
+| `GET` | `/products`, `/products/:id` | Implementado (admin y manager) |
+| `POST` | `/products` | Implementado (solo admin) |
+| `PUT/PATCH` | `/products/:id` | Implementado (solo admin) |
+| `GET` | `/products/:id/delete` | Implementado (solo admin) |
+| `GET` | `/categories` | Implementado (admin y manager) |
+| `GET` | `/categories/:categoryCode/subcategories` | Implementado (admin y manager) |
 
 ---
 
