@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient, ProductStatus, Role } from '@prisma/client';
+import { hashPassword } from '../auth/password';
 import { readCatalogCsv } from './catalog-import.logic';
 
 export interface ImportResult {
@@ -114,10 +115,13 @@ export async function runCatalogImport(
       ];
 
       for (const user of users) {
+        // The password is written only on creation: re-running the import
+        // must not overwrite a password changed later.
+        const hashedPassword = await hashPassword(user.password);
         await tx.user.upsert({
           where: { username: user.username },
-          update: { password: user.password, role: user.role },
-          create: user,
+          update: { role: user.role },
+          create: { ...user, password: hashedPassword },
         });
       }
 
