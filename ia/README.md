@@ -42,16 +42,17 @@ La tabla completa de requisitos inseguros, su riesgo y la mejora concreta está 
 - Carga: 120 filas → 116 activas + 4 en revisión; 5 categorías y 17 subcategorías.
 - Idempotencia: segunda ejecución con `inserted: 0` y `updated: 120`.
 - API: 401 sin token, 403 para manager, 400 de validación, 404 inexistente, 409 duplicado.
-- Tests: 4 suites Jest, 18 tests, todos pasan.
-- Docker: `docker compose up --build` deja DB, API y Front arriba; `/health` 200 y Front 200.
-- Front: smoke test con Playwright (login, 30 filas, filtros con botón **Filtrar**, paginación, modal de borrado y manager sin acciones). Cambiar los selects no consulta productos; se aplica solo al pulsar Filtrar y la tabla permanece visible durante la carga.
+- Tests: 6 suites Jest, 28 tests, todos pasan.
+- Docker: `docker compose up --build` deja DB, API y Front arriba; `/health` 200 y Front 200. El seed de arranque solo corre si la tabla está vacía.
+- Front: smoke test con Playwright (login, 30 filas, búsqueda, chips, paginación, modal, vista de revisión con edición/borrado, persistencia tras reinicio, manager sin acciones, landing sin “Ver catálogo” sin sesión y banner de sin resultados). Categorías y subcategorías se consultan en solo lectura para el formulario y los filtros. Escribir o cambiar chips/selects no consulta productos; se aplica solo al pulsar Filtrar y la tabla permanece visible durante la carga.
 - Repositorio: https://github.com/lodeharri/productos-upc
 
 ## Archivos
 
 - `prompts/01-brief.md` — prompts iniciales: diagnóstico, decisiones y arranque.
 - `prompts/02-evolucion.md` — prompts de paginación, filtros, modal, tabla, documentación y entrega.
-- `prompts/03-conversacion.md` — extractos literales de los prompts y la conversación.
+- `prompts/03-conversacion.md` — versión de los prompts de la conversación.
+- `prompts/03-conversacion-original.md` — texto literal original para trazabilidad.
 - `planes/01-arquitectura.md` — diseño y decisiones.
 - `planes/02-verificacion.md` — evidencia de pruebas ejecutadas.
 
