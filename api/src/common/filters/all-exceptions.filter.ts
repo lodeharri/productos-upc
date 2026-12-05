@@ -18,8 +18,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       exception instanceof HttpException
         ? exception.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
+    const serverError = status >= 500;
 
-    let message = 'Internal server error';
+    let message = serverError ? 'Internal server error' : 'Solicitud inválida';
     let detail: unknown = null;
 
     if (exception instanceof HttpException) {
@@ -32,23 +33,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
         message = Array.isArray(bodyMessage)
           ? bodyMessage.join('; ')
           : String(bodyMessage ?? body);
-        detail = record.error ?? record.detail ?? null;
-      }
-    }
 
-    if (exception instanceof Error && !detail) {
-      detail = exception.message;
+        if (!serverError) {
+          detail = record.error ?? record.detail ?? null;
+        }
+      }
     }
 
     response.status(status).json({
       statusCode: status,
       message,
-      detail,
+      ...(detail !== null ? { detail } : {}),
       path: request.url,
       timestamp: new Date().toISOString(),
-      ...(process.env.NODE_ENV !== 'production' && exception instanceof Error
-        ? { stack: exception.stack }
-        : {}),
     });
   }
 }

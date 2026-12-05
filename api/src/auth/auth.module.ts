@@ -4,26 +4,21 @@ import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { JwtTokenService } from './jwt.service';
-import { AuthorizationHeaderStrategy } from './token-extractor/authorization-header.strategy';
-import { BodyTokenStrategy } from './token-extractor/body-token.strategy';
-import { TokenExtractor } from './token-extractor/token-extractor.service';
+import { LoginRateLimiter } from './login-rate-limiter';
+import { PasswordService } from './password.service';
+import { RefreshTokenService } from './refresh-token.service';
 
 @Module({
   controllers: [AuthController],
   providers: [
     AuthService,
     JwtTokenService,
-    TokenExtractor,
-    AuthorizationHeaderStrategy,
-    BodyTokenStrategy,
+    PasswordService,
+    RefreshTokenService,
+    LoginRateLimiter,
     JwtAuthGuard,
     RolesGuard,
   ],
-  exports: [
-    JwtTokenService,
-    TokenExtractor,
-    JwtAuthGuard,
-    RolesGuard,
-  ],
+  exports: [JwtTokenService, JwtAuthGuard, RolesGuard, PasswordService],
 })
 export class AuthModule {}

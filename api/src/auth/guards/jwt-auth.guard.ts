@@ -5,34 +5,36 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Request } from 'express';
+import { ACCESS_COOKIE } from '../auth.constants';
 import { JwtPayload, JwtTokenService } from '../jwt.service';
-import { TokenExtractor } from '../token-extractor/token-extractor.service';
+import { readCookie } from '../session-cookies';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  constructor(
-    private readonly tokenExtractor: TokenExtractor,
-    private readonly jwt: JwtTokenService,
-  ) {}
+  constructor(private readonly jwt: JwtTokenService) {}
 
   canActivate(context: ExecutionContext): boolean {
     const request = context
       .switchToHttp()
       .getRequest<Request & { user?: JwtPayload }>();
 
-    const secretHeader = request.headers['x-jwt-secret'];
-    const secret = Array.isArray(secretHeader) ? secretHeader[0] : secretHeader;
+    const token =
+      readCookie(request, ACCESS_COOKIE) ?? this.fromAuthorizationHeader(request);
 
-    if (!secret) {
-      throw new UnauthorizedException('Falta el header X-Jwt-Secret');
-    }
-
-    const token = this.tokenExtractor.extract(request);
     if (!token) {
       throw new UnauthorizedException('Token no proporcionado');
     }
 
-    request.user = this.jwt.verify(token, secret);
+    request.user = this.jwt.verify(token);
     return true;
+  }
+
+  private fromAuthorizationHeader(request: Request): string | null {
+    const header = request.headers.authorization;
+    if (!header) return null;
+
+    const [type, token] = header.split(' ');
+    if (type?.toLowerCase() !== 'bearer' || !token) return null;
+    return token;
   }
 }
