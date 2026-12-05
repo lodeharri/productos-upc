@@ -11,6 +11,7 @@ interface BaseProps {
   className?: string;
   children: ReactNode;
   href?: string;
+  prefetch?: boolean;
 }
 
 type ButtonProps = BaseProps &
@@ -23,6 +24,7 @@ export function Button({
   className = '',
   children,
   href,
+  prefetch,
   ...rest
 }: ButtonProps) {
   const classes = [
@@ -37,7 +39,7 @@ export function Button({
 
   if (href) {
     return (
-      <Link href={href} className={classes}>
+      <Link href={href} className={classes} prefetch={prefetch}>
         {children}
       </Link>
     );

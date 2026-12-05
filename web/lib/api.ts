@@ -138,6 +138,8 @@ export interface ProductQuery {
   categoryCode?: string;
   subCategoryCode?: string;
   upcCode?: string;
+  search?: string;
+  status?: 'ACTIVE' | 'NEEDS_REVIEW';
 }
 
 export function getProducts(query: ProductQuery = {}): Promise<Paginated<Product>> {
@@ -148,6 +150,8 @@ export function getProducts(query: ProductQuery = {}): Promise<Paginated<Product
   if (query.categoryCode) params.set('categoryCode', query.categoryCode);
   if (query.subCategoryCode) params.set('subCategoryCode', query.subCategoryCode);
   if (query.upcCode) params.set('upcCode', query.upcCode);
+  if (query.search) params.set('search', query.search);
+  if (query.status) params.set('status', query.status);
 
   const suffix = params.toString() ? `?${params.toString()}` : '';
   return request<Paginated<Product>>(`/products${suffix}`);

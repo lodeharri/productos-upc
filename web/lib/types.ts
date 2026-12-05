@@ -2,15 +2,17 @@ export type Role = 'admin' | 'manager';
 
 export interface Product {
   id: number;
-  upcCode: string;
+  upcCode: string | null;
   upcDescription: string;
-  categoryCode: string;
-  subCategoryCode: string;
-  dateAdded: string;
-  updatedDate: string;
+  categoryCode: string | null;
+  subCategoryCode: string | null;
+  dateAdded: string | null;
+  updatedDate: string | null;
   addedBy: string;
   modifiedBy: string;
-  status: string;
+  status: 'ACTIVE' | 'NEEDS_REVIEW';
+  warnings?: string[] | null;
+  sourceLine?: number | null;
 }
 
 export interface PaginationMeta {

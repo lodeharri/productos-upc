@@ -43,11 +43,16 @@ export default function EditProductPage() {
   return (
     <AppShell>
       <div className="breadcrumb">
-        <Link className="link" href="/products">
+        <Link className="link" href="/products" prefetch={false}>
           ← Volver al catálogo
         </Link>
       </div>
       <PageHeader eyebrow="Catálogo" title="Editar producto" />
+      {product?.status === 'NEEDS_REVIEW' ? (
+        <Alert tone="info">
+          Este producto está en revisión. Al guardar pasará al catálogo activo.
+        </Alert>
+      ) : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
       {product ? (
         <ProductForm mode="edit" product={product} />

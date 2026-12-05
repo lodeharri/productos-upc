@@ -15,19 +15,18 @@ export function formatUtcShort(value: string | null | undefined): string {
   return `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
 }
 
-export function isoToLocalInput(value: string | null | undefined): string {
+export function isoToUtcInput(value: string | null | undefined): string {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  const pad = (part: number) => String(part).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
-    date.getDate(),
-  )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  // datetime-local se llena con los componentes UTC, no con los locales.
+  return date.toISOString().slice(0, 16);
 }
 
-export function localInputToIso(value: string): string {
+export function utcInputToIso(value: string): string {
   if (!value) return new Date().toISOString();
-  const date = new Date(value);
+  const withSeconds = value.length === 16 ? `${value}:00` : value;
+  const date = new Date(`${withSeconds}Z`);
   return Number.isNaN(date.getTime())
     ? new Date().toISOString()
     : date.toISOString();

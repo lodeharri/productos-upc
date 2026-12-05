@@ -21,7 +21,8 @@ import {
   Alert,
   Button,
   ConfirmDialog,
-  Field,
+  EmptyState,
+  FilterChip,
   PageHeader,
   Pagination,
   Table,
@@ -51,6 +52,9 @@ export default function ProductsPage() {
   const [ready, setReady] = useState(false);
   const [draftCategoryCode, setDraftCategoryCode] = useState('');
   const [draftSubCategoryCode, setDraftSubCategoryCode] = useState('');
+  const [search, setSearch] = useState('');
+  const [draftSearch, setDraftSearch] = useState('');
+  const [status, setStatus] = useState<'ACTIVE' | 'NEEDS_REVIEW'>('ACTIVE');
   const subCategoryCache = useRef<Map<string, SubCategory[]>>(new Map());
 
   const load = useCallback(async () => {
@@ -63,6 +67,8 @@ export default function ProductsPage() {
         limit: PAGE_SIZE,
         categoryCode: categoryCode || undefined,
         subCategoryCode: subCategoryCode || undefined,
+        search: search || undefined,
+        status,
       });
       setProducts(result.data);
       setMeta(result.meta);
@@ -75,15 +81,18 @@ export default function ProductsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, categoryCode, subCategoryCode]);
+  }, [page, categoryCode, subCategoryCode, search, status]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const urlPage = Number(params.get('page'));
     const urlCategory = params.get('categoryCode');
     const urlSubCategory = params.get('subCategoryCode');
+    const urlSearch = params.get('search') ?? '';
+    const urlStatus = params.get('status');
 
     if (Number.isInteger(urlPage) && urlPage > 1) setPage(urlPage);
+    if (urlStatus === 'NEEDS_REVIEW') setStatus('NEEDS_REVIEW');
     if (urlCategory) {
       setCategoryCode(urlCategory);
       setDraftCategoryCode(urlCategory);
@@ -92,12 +101,16 @@ export default function ProductsPage() {
       setSubCategoryCode(urlSubCategory);
       setDraftSubCategoryCode(urlSubCategory);
     }
+    if (urlSearch) {
+      setSearch(urlSearch);
+      setDraftSearch(urlSearch);
+    }
 
     setReady(true);
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !user) return;
 
     const params = new URLSearchParams(window.location.search);
     if (page > 1) params.set('page', String(page));
@@ -106,6 +119,10 @@ export default function ProductsPage() {
     else params.delete('categoryCode');
     if (subCategoryCode) params.set('subCategoryCode', subCategoryCode);
     else params.delete('subCategoryCode');
+    if (search) params.set('search', search);
+    else params.delete('search');
+    if (status === 'NEEDS_REVIEW') params.set('status', status);
+    else params.delete('status');
 
     const query = params.toString();
     window.history.replaceState(
@@ -113,7 +130,7 @@ export default function ProductsPage() {
       '',
       `/products${query ? `?${query}` : ''}`,
     );
-  }, [ready, page, categoryCode, subCategoryCode]);
+  }, [ready, user, page, categoryCode, subCategoryCode, search, status]);
 
   useEffect(() => {
     if (!sessionLoading && user && ready) {
@@ -122,12 +139,14 @@ export default function ProductsPage() {
   }, [sessionLoading, user, ready, load]);
 
   useEffect(() => {
+    if (!user) return;
     getCategories()
       .then(setCategories)
       .catch(() => setCategories([]));
-  }, []);
+  }, [user]);
 
   useEffect(() => {
+    if (!user) return;
     if (!draftCategoryCode) {
       setSubCategories([]);
       return;
@@ -153,7 +172,7 @@ export default function ProductsPage() {
     return () => {
       active = false;
     };
-  }, [draftCategoryCode]);
+  }, [user, draftCategoryCode]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -174,6 +193,7 @@ export default function ProductsPage() {
 
   function applyFilters(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setSearch(draftSearch.trim());
     setCategoryCode(draftCategoryCode);
     setSubCategoryCode(draftSubCategoryCode);
     setPage(1);
@@ -181,11 +201,26 @@ export default function ProductsPage() {
   }
 
   function clearFilters() {
+    setDraftSearch('');
+    setSearch('');
     setDraftCategoryCode('');
     setDraftSubCategoryCode('');
     setCategoryCode('');
     setSubCategoryCode('');
     setPage(1);
+    setMessage(null);
+  }
+
+  function changeStatus(next: 'ACTIVE' | 'NEEDS_REVIEW') {
+    if (next === status) return;
+    setStatus(next);
+    setPage(1);
+    setDraftSearch('');
+    setSearch('');
+    setDraftCategoryCode('');
+    setDraftSubCategoryCode('');
+    setCategoryCode('');
+    setSubCategoryCode('');
     setMessage(null);
   }
 
@@ -217,8 +252,16 @@ export default function ProductsPage() {
   }
 
   const isAdmin = user?.role === 'admin';
+  const hasFilters = Boolean(search || categoryCode || subCategoryCode);
+  const filterSummary = [
+    search ? `“${search}”` : null,
+    categoryCode ? `categoría ${categoryCode}` : null,
+    subCategoryCode ? `subcategoría ${subCategoryCode}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
-  if (sessionLoading || !user) {
+  if (sessionLoading) {
     return (
       <AppShell>
         <p className="muted">Cargando sesión…</p>
@@ -226,17 +269,51 @@ export default function ProductsPage() {
     );
   }
 
+  if (!user) {
+    return (
+      <AppShell>
+        <p className="muted">Redirigiendo al inicio de sesión…</p>
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell>
       <PageHeader
-        eyebrow="Catálogo"
-        title="Productos"
-        description={`${meta?.total ?? 0} productos activos. Los registros en revisión no se muestran por la API.`}
+        eyebrow={status === 'NEEDS_REVIEW' ? 'Revisión' : 'Catálogo'}
+        title={status === 'NEEDS_REVIEW' ? 'Productos en revisión' : 'Productos'}
+        description={
+          status === 'NEEDS_REVIEW'
+            ? `${meta?.total ?? 0} productos en revisión. Corrige los datos o elimínalos; no aparecen en el catálogo.`
+            : hasFilters
+              ? `${meta?.total ?? 0} resultados para los filtros aplicados.`
+              : `${meta?.total ?? 0} productos activos. Los registros en revisión no se muestran por la API.`
+        }
         actions={
           isAdmin ? (
-            <Button href="/products/new" variant="primary">
-              + Nuevo producto
-            </Button>
+            <>
+              <div
+                className="view-toggle"
+                role="group"
+                aria-label="Vista de productos"
+              >
+                <FilterChip
+                  active={status === 'ACTIVE'}
+                  onClick={() => changeStatus('ACTIVE')}
+                >
+                  Catálogo
+                </FilterChip>
+                <FilterChip
+                  active={status === 'NEEDS_REVIEW'}
+                  onClick={() => changeStatus('NEEDS_REVIEW')}
+                >
+                  En revisión
+                </FilterChip>
+              </div>
+              <Button href="/products/new" variant="primary" prefetch={false}>
+                + Nuevo producto
+              </Button>
+            </>
           ) : undefined
         }
       />
@@ -245,67 +322,141 @@ export default function ProductsPage() {
       {error ? <Alert tone="error">{error}</Alert> : null}
 
       <form className="filters card" onSubmit={applyFilters}>
-        <div className="filters-grid">
-          <Field label="Categoría" htmlFor="filter-category">
-            <select
-              id="filter-category"
-              value={draftCategoryCode}
-              onChange={(event) => handleCategoryChange(event.target.value)}
+        <div className="filter-main">
+          <div className="filter-search">
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
             >
-              <option value="">Todas</option>
-              {categories.map((category) => (
-                <option key={category.code} value={category.code}>
-                  {category.code}
-                </option>
-              ))}
-            </select>
-          </Field>
-
-          <Field label="Subcategoría" htmlFor="filter-subcategory">
-            <select
-              id="filter-subcategory"
-              value={draftSubCategoryCode}
-              onChange={(event) => handleSubCategoryChange(event.target.value)}
-              disabled={!draftCategoryCode || subCategories.length === 0}
-            >
-              <option value="">
-                {draftCategoryCode ? 'Todas' : 'Primero elige una categoría'}
-              </option>
-              {subCategories.map((subCategory) => (
-                <option key={subCategory.code} value={subCategory.code}>
-                  {subCategory.code}
-                </option>
-              ))}
-            </select>
-          </Field>
-
-          <div className="filters-actions">
-            <Button type="submit" variant="primary" disabled={loading}>
-              {loading ? 'Filtrando…' : 'Filtrar'}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={clearFilters}
-              disabled={
-                !draftCategoryCode &&
-                !draftSubCategoryCode &&
-                !categoryCode &&
-                !subCategoryCode
-              }
-            >
-              Limpiar filtros
-            </Button>
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              id="filter-search"
+              type="search"
+              value={draftSearch}
+              onChange={(event) => setDraftSearch(event.target.value)}
+              placeholder="Buscar por nombre o UPC…"
+              aria-label="Buscar por nombre o UPC"
+              maxLength={100}
+            />
           </div>
+
+          <Button type="submit" variant="primary" disabled={loading}>
+            {loading ? 'Filtrando…' : 'Filtrar'}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={clearFilters}
+            disabled={
+              !draftSearch &&
+              !draftCategoryCode &&
+              !draftSubCategoryCode &&
+              !search &&
+              !categoryCode &&
+              !subCategoryCode
+            }
+          >
+            Limpiar
+          </Button>
         </div>
+
+        <div className="filter-secondary">
+          <div className="filter-group">
+            <span className="filter-label">Categoría</span>
+            <div
+              className="filter-chips"
+              role="group"
+              aria-label="Filtrar por categoría"
+            >
+              <FilterChip
+                active={!draftCategoryCode}
+                onClick={() => handleCategoryChange('')}
+              >
+                Todas
+              </FilterChip>
+              {categories.map((category) => (
+                <FilterChip
+                  key={category.code}
+                  active={draftCategoryCode === category.code}
+                  onClick={() => handleCategoryChange(category.code)}
+                >
+                  {category.code}
+                </FilterChip>
+              ))}
+            </div>
+          </div>
+
+          {draftCategoryCode ? (
+            <div className="filter-group filter-subcategory">
+              <label className="filter-label" htmlFor="filter-subcategory">
+                Subcategoría
+              </label>
+              <select
+                id="filter-subcategory"
+                value={draftSubCategoryCode}
+                onChange={(event) =>
+                  handleSubCategoryChange(event.target.value)
+                }
+                disabled={subCategories.length === 0}
+              >
+                <option value="">Todas</option>
+                {subCategories.map((subCategory) => (
+                  <option key={subCategory.code} value={subCategory.code}>
+                    {subCategory.code}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+        </div>
+
         <p className="hint">
-          Los criterios se aplican con el botón Filtrar; cambiar la selección no
-          consulta la API.
+          Busca por nombre o UPC. Los filtros se aplican con Filtrar.
         </p>
       </form>
 
       {loading && meta === null ? (
         <p className="muted">Cargando productos…</p>
+      ) : meta && !loading && products.length === 0 ? (
+        <EmptyState
+          title={
+            status === 'NEEDS_REVIEW'
+              ? 'No hay productos en revisión'
+              : hasFilters
+                ? 'No encontramos productos'
+                : 'No hay productos activos'
+          }
+          description={
+            status === 'NEEDS_REVIEW' && !hasFilters
+              ? 'Todos los registros del catálogo están activos.'
+              : hasFilters
+                ? `No hay coincidencias para ${filterSummary}. Prueba con otro término o limpia los filtros.`
+                : 'El catálogo no tiene productos activos. Revisa la carga inicial.'
+          }
+          action={
+            hasFilters ? (
+              <Button type="button" variant="primary" onClick={clearFilters}>
+                Limpiar filtros
+              </Button>
+            ) : status === 'NEEDS_REVIEW' && isAdmin ? (
+              <Button type="button" onClick={() => changeStatus('ACTIVE')}>
+                Ver catálogo
+              </Button>
+            ) : isAdmin ? (
+              <Button type="button" onClick={() => changeStatus('NEEDS_REVIEW')}>
+                Ver en revisión
+              </Button>
+            ) : undefined
+          }
+        />
       ) : meta ? (
         <>
           <div
@@ -339,12 +490,19 @@ export default function ProductsPage() {
                 <TableRow key={product.id}>
                   <TableCell className="strong">
                     {product.upcDescription || '—'}
+                    {product.status === 'NEEDS_REVIEW' ? (
+                      <span className="row-warning">
+                        {product.warnings?.length
+                          ? product.warnings.join(' · ')
+                          : 'Requiere revisión'}
+                      </span>
+                    ) : null}
                   </TableCell>
                   <TableCell>
-                    <code>{product.upcCode}</code>
+                    <code>{product.upcCode ?? '—'}</code>
                   </TableCell>
-                  <TableCell>{product.categoryCode}</TableCell>
-                  <TableCell>{product.subCategoryCode}</TableCell>
+                  <TableCell>{product.categoryCode ?? '—'}</TableCell>
+                  <TableCell>{product.subCategoryCode ?? '—'}</TableCell>
                   <TableCell className="nowrap">
                     {formatUtcShort(product.dateAdded)}
                   </TableCell>
@@ -357,6 +515,7 @@ export default function ProductsPage() {
                         href={`/products/${product.id}`}
                         size="sm"
                         variant="ghost"
+                        prefetch={false}
                       >
                         Ver
                       </Button>
@@ -365,6 +524,7 @@ export default function ProductsPage() {
                           href={`/products/${product.id}/edit`}
                           size="sm"
                           variant="ghost"
+                          prefetch={false}
                         >
                           Editar
                         </Button>
@@ -387,7 +547,9 @@ export default function ProductsPage() {
               {!products.length ? (
                 <TableRow>
                   <TableCell colSpan={7} className="empty">
-                    No hay productos con los filtros seleccionados.
+                    {status === 'NEEDS_REVIEW'
+                      ? 'No hay productos en revisión con los filtros seleccionados.'
+                      : 'No hay productos con los filtros seleccionados.'}
                   </TableCell>
                 </TableRow>
               ) : null}

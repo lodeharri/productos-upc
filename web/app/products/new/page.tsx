@@ -20,7 +20,7 @@ export default function NewProductPage() {
   return (
     <AppShell>
       <div className="breadcrumb">
-        <Link className="link" href="/products">
+        <Link className="link" href="/products" prefetch={false}>
           ← Volver al catálogo
         </Link>
       </div>

@@ -11,7 +11,7 @@ import {
   getSubCategories,
   updateProduct,
 } from '../../lib/api';
-import { isoToLocalInput, localInputToIso } from '../../lib/format';
+import { isoToUtcInput, utcInputToIso } from '../../lib/format';
 import { useSession } from '../../lib/session';
 import type {
   Category,
@@ -48,8 +48,8 @@ export function ProductForm({ mode, product }: ProductFormProps) {
     upcCode: product?.upcCode ?? '',
     categoryCode: product?.categoryCode ?? '',
     subCategoryCode: product?.subCategoryCode ?? '',
-    dateAdded: isoToLocalInput(product?.dateAdded ?? new Date().toISOString()),
-    updatedDate: isoToLocalInput(
+    dateAdded: isoToUtcInput(product?.dateAdded ?? new Date().toISOString()),
+    updatedDate: isoToUtcInput(
       product?.updatedDate ?? new Date().toISOString(),
     ),
     addedBy: product?.addedBy ?? user?.username ?? '',
@@ -148,8 +148,8 @@ export function ProductForm({ mode, product }: ProductFormProps) {
         upcDescription: values.upcDescription.trim(),
         categoryCode: values.categoryCode,
         subCategoryCode: values.subCategoryCode,
-        dateAdded: localInputToIso(values.dateAdded),
-        updatedDate: localInputToIso(values.updatedDate),
+        dateAdded: utcInputToIso(values.dateAdded),
+        updatedDate: utcInputToIso(values.updatedDate),
         addedBy: values.addedBy.trim() || user?.username || '',
         modifiedBy: values.modifiedBy.trim() || user?.username || '',
       };
@@ -255,7 +255,7 @@ export function ProductForm({ mode, product }: ProductFormProps) {
         </Field>
 
         <Field
-          label="Fecha de alta *"
+          label="Fecha de alta (UTC) *"
           htmlFor="dateAdded"
           error={errors.dateAdded}
         >
@@ -268,7 +268,7 @@ export function ProductForm({ mode, product }: ProductFormProps) {
         </Field>
 
         <Field
-          label="Fecha de modificación *"
+          label="Fecha de modificación (UTC) *"
           htmlFor="updatedDate"
           error={errors.updatedDate}
         >
@@ -298,8 +298,9 @@ export function ProductForm({ mode, product }: ProductFormProps) {
       </div>
 
       <p className="hint">
-        Las fechas se capturan en tu hora local y se guardan en UTC ISO 8601.
-        La subcategoría se filtra según la categoría elegida.
+        Las fechas se capturan y muestran en UTC (ISO 8601); no se convierten
+        a la zona horaria del navegador. La subcategoría se filtra según la
+        categoría elegida.
       </p>
 
       {apiError ? <Alert tone="error">{apiError}</Alert> : null}

@@ -61,7 +61,7 @@ export default function ProductDetailPage() {
     }
   }
 
-  if (sessionLoading || !user) {
+  if (sessionLoading) {
     return (
       <AppShell>
         <p className="muted">Cargando sesión…</p>
@@ -69,10 +69,18 @@ export default function ProductDetailPage() {
     );
   }
 
+  if (!user) {
+    return (
+      <AppShell>
+        <p className="muted">Redirigiendo al inicio de sesión…</p>
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell>
       <div className="breadcrumb">
-        <Link className="link" href="/products">
+        <Link className="link" href="/products" prefetch={false}>
           ← Volver al catálogo
         </Link>
       </div>
@@ -80,11 +88,13 @@ export default function ProductDetailPage() {
       <PageHeader
         eyebrow="Detalle del producto"
         title={product?.upcDescription || 'Detalle del producto'}
-        description={product ? <code>{product.upcCode}</code> : undefined}
+        description={product ? <code>{product.upcCode ?? '—'}</code> : undefined}
         actions={
           user.role === 'admin' && product ? (
             <>
-              <Button href={`/products/${product.id}/edit`}>Editar</Button>
+              <Button href={`/products/${product.id}/edit`} prefetch={false}>
+                Editar
+              </Button>
               <Button
                 type="button"
                 variant="danger"
@@ -106,7 +116,7 @@ export default function ProductDetailPage() {
             <div>
               <dt>UPC</dt>
               <dd>
-                <code>{product.upcCode}</code>
+                <code>{product.upcCode ?? '—'}</code>
               </dd>
             </div>
             <div>
@@ -115,11 +125,11 @@ export default function ProductDetailPage() {
             </div>
             <div>
               <dt>Categoría</dt>
-              <dd>{product.categoryCode}</dd>
+              <dd>{product.categoryCode ?? '—'}</dd>
             </div>
             <div>
               <dt>Subcategoría</dt>
-              <dd>{product.subCategoryCode}</dd>
+              <dd>{product.subCategoryCode ?? '—'}</dd>
             </div>
             <div>
               <dt>Fecha de alta</dt>
@@ -141,12 +151,18 @@ export default function ProductDetailPage() {
               <dt>Estado</dt>
               <dd>
                 <Badge
-                  tone={product.status === 'ACTIVE' ? 'success' : 'neutral'}
+                  tone={product.status === 'ACTIVE' ? 'success' : 'danger'}
                 >
-                  {product.status}
+                  {product.status === 'ACTIVE' ? 'ACTIVO' : 'EN REVISIÓN'}
                 </Badge>
               </dd>
             </div>
+            {product.warnings?.length ? (
+              <div className="span-all">
+                <dt>Motivos de revisión</dt>
+                <dd className="row-warning">{product.warnings.join(' · ')}</dd>
+              </div>
+            ) : null}
           </dl>
         </section>
       ) : null}
@@ -158,7 +174,10 @@ export default function ProductDetailPage() {
           product ? (
             <>
               ¿Seguro que quieres eliminar{' '}
-              <strong>{product.upcDescription || product.upcCode}</strong>? Esta
+              <strong>
+                {product.upcDescription || product.upcCode || 'este producto'}
+              </strong>
+              ? Esta
               acción no se puede deshacer.
             </>
           ) : undefined

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button } from '../components/ui';
+import { useSession } from '../lib/session';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
@@ -12,6 +13,7 @@ type Health = {
 };
 
 export default function HomePage() {
+  const { user, loading: sessionLoading } = useSession();
   const [health, setHealth] = useState<Health | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,10 +40,13 @@ export default function HomePage() {
         </p>
 
         <div className="actions">
-          <Button href="/login" variant="primary">
-            Iniciar sesión
-          </Button>
-          <Button href="/products">Ver catálogo</Button>
+          {sessionLoading ? null : user ? (
+            <Button href="/products">Ver catálogo</Button>
+          ) : (
+            <Button href="/login" variant="primary">
+              Iniciar sesión
+            </Button>
+          )}
         </div>
       </section>
 

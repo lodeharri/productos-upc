@@ -17,13 +17,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="shell">
       <header className="topbar">
-        <Link href="/products" className="brand">
+        <Link href="/products" className="brand" prefetch={false}>
           <span className="brand-mark">UPC</span>
           <span>Catálogo</span>
         </Link>
 
         <nav className="topbar-actions">
-          <Link className="link" href="/products">
+          <Link className="link" href="/products" prefetch={false}>
             Productos
           </Link>
           {user ? (
