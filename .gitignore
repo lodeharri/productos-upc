@@ -11,3 +11,8 @@ api/prisma/*.db
 api/prisma/*.db-journal
 web/.next/
 web/next-env.d.ts
+
+# Local secrets are never versioned; only the .example files are.
+.env
+api/.env
+web/.env

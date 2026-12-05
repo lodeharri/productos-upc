@@ -31,7 +31,8 @@ services:
       NODE_ENV: production
       PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER:-prueba}:${POSTGRES_PASSWORD:-prueba123}@db:5432/${POSTGRES_DB:-productos_upc}?schema=public
-      CORS_ORIGIN: "*"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET debe estar definido en .env (mínimo 32 caracteres)}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3001}
       CSV_PATH: /data/productos.csv
     volumes:
       - ./data:/data:ro
@@ -54,14 +55,12 @@ services:
   web:
     build:
       context: ./web
-      args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3000}
-        NEXT_PUBLIC_JWT_SECRET: ${NEXT_PUBLIC_JWT_SECRET:-dev-jwt-secret-change-me}
     container_name: productos-upc-web
     restart: unless-stopped
     environment:
       NODE_ENV: production
       PORT: 3000
+      API_INTERNAL_URL: http://api:3000
     ports:
       - "${WEB_PORT:-3001}:3000"
     depends_on:
