@@ -1,5 +1,11 @@
 export type Role = 'admin' | 'manager';
 
+export interface SessionUser {
+  id: number;
+  username: string;
+  role: Role;
+}
+
 export interface Product {
   id: number;
   upcCode: string | null;

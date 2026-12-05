@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Button } from '../components/ui';
+import { getHealth } from '../lib/api';
 import { useSession } from '../lib/session';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
 type Health = {
   status: string;
@@ -18,11 +17,7 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`${API_URL}/health`)
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.json() as Promise<Health>;
-      })
+    getHealth()
       .then(setHealth)
       .catch((cause: unknown) =>
         setError(cause instanceof Error ? cause.message : 'Error desconocido'),
@@ -73,9 +68,7 @@ export default function HomePage() {
           ) : (
             <p className="muted">Comprobando…</p>
           )}
-          <p className="muted small">
-            {API_URL}/health
-          </p>
+          <p className="muted small">/api/health</p>
         </article>
 
         <article className="card">

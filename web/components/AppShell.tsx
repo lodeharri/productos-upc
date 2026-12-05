@@ -9,8 +9,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, signOut } = useSession();
   const router = useRouter();
 
-  function handleLogout() {
-    signOut();
+  async function handleLogout() {
+    await signOut();
     router.replace('/login');
   }
 
@@ -34,7 +34,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 size="sm"
                 variant="ghost"
-                onClick={handleLogout}
+                onClick={() => void handleLogout()}
               >
                 Cerrar sesión
               </Button>

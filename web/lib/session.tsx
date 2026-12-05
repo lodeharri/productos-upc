@@ -9,20 +9,14 @@ import {
   useState,
 } from 'react';
 import { useRouter } from 'next/navigation';
-import { clearToken, decodeToken, getToken, saveToken } from './api';
-import type { Role } from './types';
-
-export interface SessionUser {
-  token: string;
-  username: string;
-  role: Role;
-}
+import { getMe, logout as logoutRequest } from './api';
+import type { Role, SessionUser } from './types';
 
 interface SessionValue {
   user: SessionUser | null;
   loading: boolean;
-  signIn: (token: string) => void;
-  signOut: () => void;
+  signIn: (user: SessionUser) => void;
+  signOut: () => Promise<void>;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -32,31 +26,33 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = getToken();
-    if (token) {
-      const payload = decodeToken(token);
-      if (payload) {
-        setUser({
-          token,
-          username: payload.username,
-          role: payload.role,
-        });
-      } else {
-        clearToken();
-      }
+    let active = true;
+    getMe()
+      .then((sessionUser) => {
+        if (active) setUser(sessionUser);
+      })
+      .catch(() => {
+        if (active) setUser(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const signIn = useCallback((sessionUser: SessionUser) => {
+    setUser(sessionUser);
+  }, []);
+
+  const signOut = useCallback(async () => {
+    try {
+      await logoutRequest();
+    } catch {
+      // Clear the local session even if the API call fails.
     }
-    setLoading(false);
-  }, []);
-
-  const signIn = useCallback((token: string) => {
-    const payload = decodeToken(token);
-    if (!payload) throw new Error('Token inválido');
-    saveToken(token);
-    setUser({ token, username: payload.username, role: payload.role });
-  }, []);
-
-  const signOut = useCallback(() => {
-    clearToken();
     setUser(null);
   }, []);
 

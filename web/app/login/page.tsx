@@ -31,8 +31,8 @@ export default function LoginPage() {
     setSubmitting(true);
 
     try {
-      const token = await login(username.trim(), password);
-      signIn(token);
+      const sessionUser = await login(username.trim(), password);
+      signIn(sessionUser);
       router.replace('/products');
     } catch (cause) {
       if (cause instanceof ApiError) {

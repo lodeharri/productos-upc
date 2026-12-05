@@ -3,14 +3,13 @@ import type {
   Paginated,
   Product,
   ProductPayload,
+  SessionUser,
   SubCategory,
 } from './types';
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
-const JWT_SECRET =
-  process.env.NEXT_PUBLIC_JWT_SECRET ?? 'dev-jwt-secret-change-me';
-const TOKEN_KEY = 'productos-upc.token';
+// Same-origin Next.js proxy: the browser never talks to the API directly and
+// never sees the JWT or the refresh token.
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? '/api';
 
 export class ApiError extends Error {
   status: number;
@@ -24,76 +23,59 @@ export class ApiError extends Error {
   }
 }
 
-export function getToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return window.localStorage.getItem(TOKEN_KEY);
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: Record<string, unknown>;
+  skipRefresh?: boolean;
 }
 
-export function saveToken(token: string): void {
-  window.localStorage.setItem(TOKEN_KEY, token);
-}
+let refreshPromise: Promise<boolean> | null = null;
 
-export function clearToken(): void {
-  window.localStorage.removeItem(TOKEN_KEY);
-}
-
-export function decodeToken(
-  token: string,
-): { sub: number; username: string; role: 'admin' | 'manager' } | null {
-  try {
-    const payload = token.split('.')[1];
-    if (!payload) return null;
-    const normalized = payload.replace(/-/g, '+').replace(/_/g, '/');
-    const padded = normalized.padEnd(
-      normalized.length + ((4 - (normalized.length % 4)) % 4),
-      '=',
-    );
-    const parsed = JSON.parse(window.atob(padded));
-    if (!parsed?.username || !parsed?.role) return null;
-    return parsed;
-  } catch {
-    return null;
+async function refreshSession(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = fetch(`${API_BASE}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+    })
+      .then((response) => response.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshPromise = null;
+      });
   }
+
+  return refreshPromise;
 }
 
 async function request<T>(
   path: string,
-  options: {
-    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-    body?: Record<string, unknown>;
-    authenticated?: boolean;
-  } = {},
+  options: RequestOptions = {},
+  allowRetry = true,
 ): Promise<T> {
-  const method = options.method ?? 'GET';
-  const token = getToken();
-  const headers: Record<string, string> = {
-    'X-Jwt-Secret': JWT_SECRET,
-  };
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: options.method ?? 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+    headers:
+      options.body !== undefined
+        ? { 'Content-Type': 'application/json' }
+        : undefined,
+    body:
+      options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
 
-  let body = options.body;
-  if (token && options.authenticated !== false) {
-    if (method === 'GET') {
-      headers.Authorization = `Bearer ${token}`;
-    } else {
-      body = { ...(body ?? {}), token };
+  if (response.status === 401 && allowRetry && !options.skipRefresh) {
+    const refreshed = await refreshSession();
+    if (refreshed) {
+      return request<T>(path, options, false);
     }
   }
 
-  if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-  }
-
-  const response = await fetch(`${API_URL}${path}`, {
-    method,
-    headers,
-    cache: 'no-store',
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
-
   const text = await response.text();
-  let data: any = null;
+  let data: Record<string, unknown> | null = null;
   try {
-    data = text ? JSON.parse(text) : null;
+    data = text ? (JSON.parse(text) as Record<string, unknown>) : null;
   } catch {
     data = null;
   }
@@ -101,35 +83,38 @@ async function request<T>(
   if (!response.ok) {
     throw new ApiError(
       response.status,
-      data?.message ?? `Error HTTP ${response.status}`,
-      data?.detail,
+      String(data?.message ?? `Error HTTP ${response.status}`),
+      data?.detail as string | undefined,
     );
   }
 
-  return data as T;
+  return data as unknown as T;
 }
 
 export async function login(
   username: string,
   password: string,
-): Promise<string> {
-  const query = new URLSearchParams({ username, password });
-  const response = await fetch(`${API_URL}/auth/login?${query.toString()}`, {
-    headers: { 'X-Jwt-Secret': JWT_SECRET },
-    cache: 'no-store',
+): Promise<SessionUser> {
+  const data = await request<{ user: SessionUser }>('/auth/login', {
+    method: 'POST',
+    body: { username, password },
+    skipRefresh: true,
   });
+  return data.user;
+}
 
-  const data = await response.json().catch(() => null);
+export async function logout(): Promise<void> {
+  await request('/auth/logout', { method: 'POST', skipRefresh: true });
+}
 
-  if (!response.ok) {
-    throw new ApiError(
-      response.status,
-      data?.message ?? 'No se pudo iniciar sesión',
-      data?.detail,
-    );
+export async function getMe(): Promise<SessionUser | null> {
+  try {
+    const data = await request<{ user: SessionUser }>('/auth/me');
+    return data.user;
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.status === 401) return null;
+    throw cause;
   }
-
-  return data.accessToken as string;
 }
 
 export interface ProductQuery {
@@ -142,13 +127,17 @@ export interface ProductQuery {
   status?: 'ACTIVE' | 'NEEDS_REVIEW';
 }
 
-export function getProducts(query: ProductQuery = {}): Promise<Paginated<Product>> {
+export function getProducts(
+  query: ProductQuery = {},
+): Promise<Paginated<Product>> {
   const params = new URLSearchParams();
 
   if (query.page) params.set('page', String(query.page));
   if (query.limit) params.set('limit', String(query.limit));
   if (query.categoryCode) params.set('categoryCode', query.categoryCode);
-  if (query.subCategoryCode) params.set('subCategoryCode', query.subCategoryCode);
+  if (query.subCategoryCode) {
+    params.set('subCategoryCode', query.subCategoryCode);
+  }
   if (query.upcCode) params.set('upcCode', query.upcCode);
   if (query.search) params.set('search', query.search);
   if (query.status) params.set('status', query.status);
@@ -179,9 +168,7 @@ export function updateProduct(
 }
 
 export async function deleteProduct(id: number | string): Promise<void> {
-  // El endpoint es GET, y el navegador no permite body en GET. El guard acepta
-  // el token por Authorization en lecturas, así que se usa ese header.
-  await request(`/products/${id}/delete`, { method: 'GET' });
+  await request(`/products/${id}`, { method: 'DELETE' });
 }
 
 export function getCategories(): Promise<Category[]> {
@@ -194,4 +181,12 @@ export function getSubCategories(
   return request<SubCategory[]>(
     `/categories/${encodeURIComponent(categoryCode)}/subcategories`,
   );
+}
+
+export function getHealth(): Promise<{
+  status: string;
+  database: string;
+  timestamp: string;
+}> {
+  return request('/health');
 }
