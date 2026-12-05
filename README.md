@@ -6,11 +6,13 @@ Prueba técnica full-stack: cargar un catálogo desde `data/productos.csv`, expo
 
 **Repositorio:** https://github.com/lodeharri/productos-upc
 
+> **Rama `refactor/good-practices`:** esta rama rompe a propósito el contrato inseguro del PDF y aplica buenas prácticas de seguridad. `main` conserva la entrega original que cumple el contrato del enunciado.
+
 ## Funcionalidad implementada
 
 - [x] HU-01 · Catálogo en Categoría → Subcategoría → Producto y carga idempotente del CSV.
 - [x] HU-02 · CRUD de productos (API + Front), validaciones, detalle y confirmación de borrado.
-- [x] HU-03 · Login con JWT HS256, `X-Jwt-Secret`, token en `localStorage` y logout.
+- [x] HU-03 · Login con `POST`, JWT HS256 de vida corta, refresh rotativo, cookies `HttpOnly` y logout con revocación.
 - [x] HU-04 · Manager solo consulta; permisos aplicados en la API (403) y UI sin acciones.
 - [x] HU-E1 · Tests Jest de campos obligatorios, UPC único, login y roles.
 - [x] HU-E2 · `GET /health` con estado de API y base de datos; usado por el healthcheck de Docker.
@@ -27,6 +29,7 @@ Prueba técnica full-stack: cargar un catálogo desde `data/productos.csv`, expo
 Requisitos: Docker Engine + Compose v2. No hace falta Node instalado.
 
 ```bash
+cp .env.example .env   # JWT_SECRET es obligatorio (mínimo 32 caracteres)
 docker compose up --build
 ```
 
@@ -39,7 +42,7 @@ Esto levanta:
 | PostgreSQL | localhost:5432 | usuario `prueba`, base `productos_upc` |
 | Adminer (opcional) | http://localhost:8081 | `docker compose --profile tools up -d` |
 
-Al arrancar, la API aplica las migraciones y ejecuta la carga inicial del CSV **solo si la tabla de productos está vacía**. Así las ediciones y borrados manuales sobreviven a un reinicio del contenedor. Para reimportar el CSV de forma explícita: `pnpm seed` o `POST /load`.
+Al arrancar, la API aplica las migraciones y ejecuta la carga inicial del CSV **solo si la tabla de productos está vacía**. Así las ediciones y borrados manuales sobreviven a un reinicio del contenedor. Para reimportar el CSV de forma explícita: `pnpm seed` o `POST /load` con sesión admin.
 
 ### Credenciales
 
@@ -48,18 +51,29 @@ Al arrancar, la API aplica las migraciones y ejecuta la carga inicial del CSV **
 | `admin@prueba.local` | `Admin123!` | admin (CRUD) |
 | `manager@prueba.local` | `Manager123!` | manager (solo GET) |
 
-Ejemplo de login (el `X-Jwt-Secret` lo envía el Front; en local es el de `.env`):
+Ejemplo de login. Las credenciales viajan en el body y la API responde con cookies `HttpOnly` (access + refresh):
 
 ```bash
-curl -H "X-Jwt-Secret: dev-jwt-secret-change-me" \
-  "http://localhost:3000/auth/login?username=admin@prueba.local&password=Admin123!"
+curl -i -c cookies.txt -X POST http://localhost:3000/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin@prueba.local","password":"Admin123!"}'
+
+# Peticiones autenticadas usando la cookie
+curl -b cookies.txt http://localhost:3000/products
 ```
+
+El Front no llama a la API directamente: usa el proxy same-origin de Next en `/api/*` y las cookies viajan solas.
 
 ---
 
 ## Inicio local (sin Docker para API/Front)
 
 ```bash
+# 0. Variables de entorno (los .env reales no se versionan)
+cp .env.example .env
+cp api/.env.example api/.env
+cp web/.env.example web/.env
+
 # 1. Base de datos
 docker compose up -d db
 
@@ -85,8 +99,8 @@ pnpm dev                # http://localhost:3001
 ```bash
 cd api
 pnpm seed
-# o, con la API levantada (endpoint sin token, permitido por el enunciado):
-curl -X POST http://localhost:3000/load
+# o, con sesión admin (cookie): el endpoint ahora exige rol admin
+curl -X POST -b cookies.txt http://localhost:3001/api/load
 ```
 
 La carga es idempotente: se puede ejecutar varias veces sin duplicar productos. Devuelve un resumen con filas leídas, activas, en revisión, categorías y subcategorías.
@@ -104,9 +118,9 @@ cd api
 pnpm test
 ```
 
-Cubren: campos obligatorios (`upcCode`, `categoryCode`, `subCategoryCode`), UPC único, login (usuario/contraseña/secreto), permisos por rol, paginación, filtros, búsqueda por nombre/UPC, acceso a productos en revisión y consulta de solo lectura de categorías/subcategorías. **28 tests, 6 suites.**
+Cubren: campos obligatorios (`upcCode`, `categoryCode`, `subCategoryCode`), UPC único, login genérico (sin enumeración de usuarios), hashing de contraseñas, expiración del access token, rotación del refresh token, permisos por rol, paginación, filtros, búsqueda por nombre/UPC, acceso a productos en revisión y consulta de solo lectura de categorías/subcategorías. **34 tests, 7 suites.**
 
-También se verificó el contrato completo con la API levantada: 401 sin token, 403 para manager en mutaciones y en revisión, 400 de validación, 404 de producto inexistente, 409 de UPC duplicado, 201/200 en creación/edición y paginación/filtros.
+También se verificó el contrato con la API levantada: 401 sin cookie/token, 403 para manager en mutaciones y en revisión, 400 de validación, 404 de producto inexistente, 409 de UPC duplicado, 201/200 en creación/edición y paginación/filtros.
 
 El Front se validó con pruebas de humo reales en navegador headless (Playwright): login, 30 filas, búsqueda, chips, paginación, creación, UPC duplicado, modal, vista de revisión (ver/editar/eliminar), persistencia tras reinicio del API, manager sin acciones, landing sin “Ver catálogo” cuando no hay sesión y banner de “sin resultados”.
 
@@ -132,24 +146,24 @@ El Front se validó con pruebas de humo reales en navegador headless (Playwright
 ```text
 api/
 ├── prisma/
-│   ├── schema.prisma          # Modelos: Category, SubCategory, Product, User, ImportRun
+│   ├── schema.prisma          # Modelos: Category, SubCategory, Product, User, RefreshToken, ImportRun
 │   └── migrations/            # SQL versionado + índice único parcial de UPC activo
 ├── src/
-│   ├── main.ts                # Bootstrap: CORS, ValidationPipe y filtro global de errores
+│   ├── main.ts                # Bootstrap: CORS con allowlist, ValidationPipe y filtro global de errores
 │   ├── app.module.ts          # Composition root: une todos los módulos
 │   ├── prisma/                # PrismaService (conexión a PostgreSQL)
-│   ├── catalog-import/        # Lectura, normalización, idempotencia y POST /load
-│   ├── auth/                  # Login, JWT HS256, guards y extracción de token
+│   ├── catalog-import/        # Lectura, normalización, idempotencia y POST /load (admin)
+│   ├── auth/                  # POST login, cookies HttpOnly, JWT corto + refresh rotativo, guards y rate limiting
 │   ├── products/              # CRUD, DTOs, paginación, filtros y reglas de UPC
 │   ├── categories/            # Consulta de solo lectura
 │   ├── health/                # GET /health (API + DB)
-│   ├── common/filters/        # Respuestas de error con mensaje técnico y detalle
-│   └── seed/                  # CLI que ejecuta la carga del CSV
+│   ├── common/filters/        # Errores sin filtrar stack ni detalle interno en 5xx
+│   └── seed/                  # CLI que ejecuta la carga del CSV (hashea contraseñas)
 ```
 
 Flujo de una petición: `Controller → Service → Prisma → PostgreSQL`. Los controllers solo traducen HTTP; los services concentran reglas de negocio; Prisma encapsula el acceso a datos. Los guards, DTOs y el filtro de excepciones son transversales.
 
-**Patrones usados:** módulos e inyección de dependencias de NestJS, Strategy para extraer el token (header/body), Guard + Decorador para roles, Pipeline para normalizar el CSV por pasos, DTO + validación y un mapper que convierte `BigInt`/`Date` a JSON seguro.
+**Patrones usados:** módulos e inyección de dependencias de NestJS, Guard para sesión (cookie/Bearer) y roles, rate limiting en login, Pipeline para normalizar el CSV por pasos, DTO + validación y un mapper que convierte `BigInt`/`Date` a JSON seguro.
 
 ### Frontend (Next.js App Router)
 
@@ -159,6 +173,7 @@ web/
 │   ├── layout.tsx             # Layout raíz + SessionProvider
 │   ├── page.tsx               # Landing pública
 │   ├── login/                 # Login y logout
+│   ├── api/[...path]/         # Proxy same-origin hacia la API (/api/*)
 │   └── products/
 │       ├── page.tsx           # Listado + filtros + paginación + modal
 │       ├── ProductForm.tsx    # Formulario reutilizado para crear/editar
@@ -179,8 +194,8 @@ web/
 │       ├── Modal.tsx          # Modal accesible y temático
 │       └── ConfirmDialog.tsx  # Confirmación de borrado
 └── lib/
-    ├── api.ts                 # Único cliente HTTP: X-Jwt-Secret + token
-    ├── session.tsx            # Sesión en localStorage y ruta protegida
+    ├── api.ts                 # Cliente HTTP same-origin (/api) con cookies y refresh
+    ├── session.tsx            # Sesión vía /auth/me y logout con revocación
     ├── format.ts              # Fechas UTC / inputs locales
     └── types.ts               # Contratos de la API
 ```
@@ -266,11 +281,18 @@ Estas decisiones buscan que el catálogo siga siendo usable cuando crezca y que 
 - El Front se construye con `output: 'standalone'`.
 - `GET /health` se usa como healthcheck del servicio `api`.
 
-### Borrado vía `GET`
+### Sesión con cookies y proxy same-origin
 
-El enunciado define el borrado como `GET /products/:id/delete` en la tabla de “Endpoints esperados” (sección 9). Un navegador **no permite enviar body en un GET**, así que el Front manda el token en `Authorization: Bearer` para ese caso. El guard de la API acepta header o body, de modo que el contrato se cumple sin romper la plataforma web.
+El navegador nunca recibe el JWT ni el refresh token. Next expone `/api/*` y hace proxy hacia la API; la API responde con dos cookies `HttpOnly`:
 
-**Mejora real:** usar `DELETE /products/:id` con `Authorization: Bearer`. Se mantiene el `GET` porque el PDF lo exige explícitamente; el cambio está documentado como adaptación y no se implementa para no romper el contrato evaluado.
+- `upc_access`: access token JWT HS256 de 15 minutos, `Path=/`.
+- `upc_refresh`: token opaco de 7 días, `Path=/api/auth`, rotativo y revocable en base de datos.
+
+Las cookies usan `SameSite=Lax` y `Secure` cuando la petición llega por HTTPS (`x-forwarded-proto`). El front usa `credentials: 'include'` y, ante un `401`, intenta un refresh una sola vez y reintenta la petición. Al cerrar sesión se revoca el refresh token y se limpian ambas cookies.
+
+### Borrado con `DELETE`
+
+El borrado usa `DELETE /products/:id` (solo admin) y el Front lo llama con la cookie de sesión. El antiguo `GET /products/:id/delete` del contrato del PDF se eliminó: un GET no debe mutar estado.
 
 ### Re-ejecutar la carga
 
@@ -302,44 +324,53 @@ La prueba pide consulta de solo lectura para los formularios, no CRUD:
 
 ---
 
-## Malas prácticas que exige el enunciado (y cómo se resolverían)
+## Buenas prácticas implementadas en esta rama
 
-El PDF pide un esquema de autenticación **deliberadamente inseguro**. Se implementa tal cual para cumplir los criterios, pero cada requisito queda documentado con su riesgo y la mejora concreta. **Estas mejoras están documentadas, no implementadas en el código de la prueba**, porque cambiar el contrato haría fallar los criterios de aceptación.
+Esta rama reemplaza el esquema inseguro que exigía el PDF por uno seguro:
 
-| Requisito del PDF | Riesgo | Cómo se haría bien |
-|---|---|---|
-| Login por `GET` con usuario y contraseña en la URL | Credenciales en logs, proxies e historial | `POST /auth/login` con body, HTTPS obligatorio y rate limiting |
-| El Front envía `X-Jwt-Secret` | El secreto HMAC queda en el navegador; cualquiera puede firmar tokens | Secreto solo en el servidor (`env`/secret manager); el Front solo guarda y envía el **access token** |
-| JWT sin expiración | Token robado válido para siempre | Access token corto + refresh token rotativo + revocación |
-| Token en el body en crear/editar/eliminar | Aparece en logs y analytics | `Authorization: Bearer` en todas las peticiones |
-| Contraseñas legibles en la DB | Un dump compromete todas las cuentas | Hash lento con Argon2/bcrypt + sal; para soporte, un flujo de reseteo seguro, no leer la contraseña |
-| CORS abierto | Cualquier origen puede llamar a la API | Lista blanca de orígenes + credenciales |
-| Token en `localStorage` | Un XSS puede robar la sesión | Cookie `HttpOnly`/`Secure` + CSP estricta |
-| `POST /load` sin token | Cualquiera puede reejecutar la carga | Endpoint deshabilitado en producción o protegido por rol/admin |
-| Borrado por `GET /products/:id/delete` | Un GET no debería mutar; además el navegador no permite body | `DELETE /products/:id` + `Authorization: Bearer` |
-| Errores que distinguen “usuario no existe” de “contraseña incorrecta” | Facilita enumerar usuarios | Mensaje genérico + monitoreo de intentos + rate limiting |
+| Antes (contrato del PDF) | Ahora (`refactor/good-practices`) |
+|---|---|
+| `GET /auth/login` con credenciales en la URL | `POST /auth/login` con body JSON |
+| El Front enviaba `X-Jwt-Secret` | `JWT_SECRET` vive solo en el backend (`env`, mínimo 32 caracteres) |
+| JWT sin expiración | Access token de 15 min + refresh rotativo de 7 días con revocación |
+| Token en `localStorage` | Cookies `HttpOnly` + `SameSite=Lax` + `Secure` en HTTPS |
+| Token en el body en mutaciones | Cookie de sesión y, para clientes API, `Authorization: Bearer` |
+| Contraseñas legibles en la DB | Hash `scrypt` con sal (formato versionado); el seed guarda hashes |
+| CORS abierto (`*`) | Allowlist en `CORS_ORIGINS` + `credentials: true` |
+| `POST /load` sin token | Exige sesión con rol admin |
+| Borrado por `GET /products/:id/delete` | `DELETE /products/:id` |
+| Errores que enumeraban usuarios | `401 Credenciales inválidas` para usuario inexistente o contraseña incorrecta |
+| Sin límite de intentos | Rate limiting en memoria para login (10 intentos / 15 min por IP+usuario) |
+| `.env` versionado en repo público | `.env` fuera del repo; solo se versionan los `.example` |
 
-### Otras decisiones de implementación mejorables
+### Decisiones y límites conocidos
 
-- **Seed automático al iniciar el contenedor**: cómodo para revisar, pero puede restaurar productos borrados. En producción se ejecutaría como un job único y controlado.
-- **Índice único parcial en SQL crudo**: Prisma no modela índices parciales; se crea en la migración y se aplica con `migrate deploy`. Se mitigaría con un test de integridad en CI.
-- **Sin rate limiting ni HTTPS en local**: se resuelven en el reverse proxy / balanceador de producción.
-- **Sin E2E versionado en CI**: se ejecutó un smoke test real con Playwright; el siguiente paso sería incorporarlo al pipeline.
+- **KDF:** se usa `scrypt` de Node (`N=16384, r=8, p=1`, sal de 16 bytes) en lugar de Argon2 para evitar dependencias nativas en Docker; es un KDF lento recomendado por OWASP. El formato permite migrar a Argon2id sin romper hashes existentes.
+- **Rate limiting en memoria:** suficiente para una instancia; en producción con varias réplicas se movería a Redis o al reverse proxy.
+- **Seed automático al iniciar el contenedor:** cómodo para revisar, pero puede restaurar productos borrados. En producción se ejecutaría como un job único y controlado.
+- **Índice único parcial en SQL crudo:** Prisma no modela índices parciales; se crea en la migración y se aplica con `migrate deploy`.
+- **HTTPS:** las cookies `Secure` dependen de que el despliegue real termine TLS en un proxy que envíe `x-forwarded-proto: https`.
+- **Sin E2E versionado en CI:** se ejecutó un smoke test real con Playwright; el siguiente paso sería incorporarlo al pipeline.
 
 ---
 
 ## Endpoints
 
+El Front consume todo a través de `/api/*` (proxy same-origin de Next). Los endpoints de abajo son las rutas internas de la API.
+
 | Método | Ruta | Estado |
 |---|---|---|
-| `GET` | `/health` | Implementado |
-| `POST` | `/load` | Implementado (sin token) |
-| `GET` | `/auth/login` | Implementado |
-| `GET` | `/products?page=1&limit=30&categoryCode=&subCategoryCode=&upcCode=` | Implementado (admin y manager) |
-| `GET` | `/products/:id` | Implementado (admin y manager) |
-| `POST` | `/products` | Implementado (solo admin) |
-| `PUT/PATCH` | `/products/:id` | Implementado (solo admin) |
-| `GET` | `/products/:id/delete` | Implementado (solo admin) |
+| `GET` | `/health` | Público |
+| `POST` | `/load` | Solo admin |
+| `POST` | `/auth/login` | Público; devuelve cookies de sesión |
+| `POST` | `/auth/refresh` | Rota el refresh token |
+| `POST` | `/auth/logout` | Revoca el refresh token y limpia cookies |
+| `GET` | `/auth/me` | Sesión actual (access token) |
+| `GET` | `/products?page=1&limit=30&categoryCode=&subCategoryCode=&upcCode=` | Admin y manager |
+| `GET` | `/products/:id` | Admin y manager |
+| `POST` | `/products` | Solo admin |
+| `PUT/PATCH` | `/products/:id` | Solo admin |
+| `DELETE` | `/products/:id` | Solo admin |
 | `GET` | `/categories` | Solo lectura; admin y manager |
 | `GET` | `/categories/:categoryCode/subcategories` | Solo lectura; admin y manager |
 
