@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -68,7 +69,7 @@ export class ProductsController {
     return this.products.update(id, dto, user);
   }
 
-  @Get(':id/delete')
+  @Delete(':id')
   @Roles(Role.admin)
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.products.remove(id);
