@@ -1,10 +1,11 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, ProductStatus } from '@prisma/client';
+import { Prisma, ProductStatus, Role } from '@prisma/client';
 import { JwtPayload } from '../auth/jwt.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateProductDto } from './dto/create-product.dto';
@@ -21,6 +22,7 @@ const productInclude = {
 
 type ProductWithRelations = {
   id: number;
+  sourceLine: number | null;
   upcCode: bigint | null;
   upcDescription: string;
   dateAdded: Date | null;
@@ -28,6 +30,7 @@ type ProductWithRelations = {
   addedBy: string;
   modifiedBy: string;
   status: ProductStatus;
+  warnings: Prisma.JsonValue | null;
   subCategory: {
     code: string;
     category: { code: string };
@@ -38,15 +41,22 @@ type ProductWithRelations = {
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(query: ProductQueryDto) {
+  async findAll(query: ProductQueryDto, user: JwtPayload) {
     const page = query.page && query.page > 0 ? query.page : 1;
     const limit =
       query.limit && query.limit > 0 ? Math.min(query.limit, 100) : 30;
     const categoryCode = query.categoryCode?.trim().toUpperCase();
     const subCategoryCode = query.subCategoryCode?.trim().toUpperCase();
+    const status = query.status ?? ProductStatus.ACTIVE;
+
+    if (status === ProductStatus.NEEDS_REVIEW && user.role !== Role.admin) {
+      throw new ForbiddenException(
+        'Solo un administrador puede consultar productos en revisión',
+      );
+    }
 
     const where: Prisma.ProductWhereInput = {
-      status: ProductStatus.ACTIVE,
+      status,
     };
 
     if (categoryCode || subCategoryCode) {
@@ -62,6 +72,25 @@ export class ProductsService {
 
     if (query.upcCode) {
       where.upcCode = BigInt(query.upcCode);
+    }
+
+    const search = query.search?.trim();
+    if (search) {
+      const searchConditions: Prisma.ProductWhereInput[] = [
+        { upcDescription: { contains: search, mode: 'insensitive' } },
+      ];
+
+      const digits = search.replace(/\D/g, '');
+      if (digits.length > 0 && digits.length <= 12) {
+        searchConditions.push({
+          upcCode: {
+            gte: BigInt(digits.padEnd(12, '0')),
+            lte: BigInt(digits.padEnd(12, '9')),
+          },
+        });
+      }
+
+      where.AND = [{ OR: searchConditions }];
     }
 
     const [total, products] = await this.prisma.$transaction([
@@ -86,13 +115,17 @@ export class ProductsService {
     };
   }
 
-  async findOne(id: number) {
-    const product = await this.prisma.product.findFirst({
-      where: { id, status: ProductStatus.ACTIVE },
+  async findOne(id: number, user: JwtPayload) {
+    const product = await this.prisma.product.findUnique({
+      where: { id },
       include: productInclude,
     });
 
-    if (!product) {
+    const isAdmin = user.role === Role.admin;
+    if (
+      !product ||
+      (product.status === ProductStatus.NEEDS_REVIEW && !isAdmin)
+    ) {
       throw new NotFoundException(`El producto con id ${id} no existe`);
     }
 
@@ -129,8 +162,8 @@ export class ProductsService {
   }
 
   async update(id: number, dto: UpdateProductDto, user: JwtPayload) {
-    const current = await this.prisma.product.findFirst({
-      where: { id, status: ProductStatus.ACTIVE },
+    const current = await this.prisma.product.findUnique({
+      where: { id },
     });
 
     if (!current) {
@@ -152,12 +185,16 @@ export class ProductsService {
             ? dto.upcDescription.trim()
             : current.upcDescription,
         subCategoryId: subCategory.id,
-        dateAdded: dto.dateAdded ? new Date(dto.dateAdded) : current.dateAdded,
+        dateAdded: dto.dateAdded
+          ? new Date(dto.dateAdded)
+          : (current.dateAdded ?? new Date()),
         updatedDate: dto.updatedDate
           ? new Date(dto.updatedDate)
           : new Date(),
         addedBy: (dto.addedBy ?? '').trim() || current.addedBy,
         modifiedBy: (dto.modifiedBy ?? '').trim() || user.username,
+        status: ProductStatus.ACTIVE,
+        warnings: [],
       },
       include: productInclude,
     });
@@ -166,8 +203,8 @@ export class ProductsService {
   }
 
   async remove(id: number) {
-    const product = await this.prisma.product.findFirst({
-      where: { id, status: ProductStatus.ACTIVE },
+    const product = await this.prisma.product.findUnique({
+      where: { id },
     });
 
     if (!product) {
@@ -240,6 +277,8 @@ export class ProductsService {
       addedBy: product.addedBy,
       modifiedBy: product.modifiedBy,
       status: product.status,
+      warnings: Array.isArray(product.warnings) ? product.warnings : [],
+      sourceLine: product.sourceLine,
     };
   }
 }

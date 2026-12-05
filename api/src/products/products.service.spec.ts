@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { ProductStatus, Role } from '@prisma/client';
@@ -10,6 +11,12 @@ const user = {
   sub: 1,
   username: 'admin@prueba.local',
   role: Role.admin,
+};
+
+const managerUser = {
+  sub: 2,
+  username: 'manager@prueba.local',
+  role: Role.manager,
 };
 
 function buildService(overrides: Record<string, unknown> = {}) {
@@ -26,6 +33,7 @@ function buildService(overrides: Record<string, unknown> = {}) {
     },
     product: {
       findFirst: jest.fn().mockResolvedValue(null),
+      findUnique: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue([]),
       count: jest.fn().mockResolvedValue(0),
       create: jest.fn(),
@@ -68,12 +76,15 @@ describe('ProductsService', () => {
       },
     ]);
 
-    const result = await service.findAll({
-      page: 2,
-      limit: 30,
-      categoryCode: 'beb',
-      subCategoryCode: 'beb-agu',
-    });
+    const result = await service.findAll(
+      {
+        page: 2,
+        limit: 30,
+        categoryCode: 'beb',
+        subCategoryCode: 'beb-agu',
+      },
+      user,
+    );
 
     expect(result.meta).toEqual({
       page: 2,
@@ -95,7 +106,7 @@ describe('ProductsService', () => {
     (prisma as any).product.count.mockResolvedValue(0);
     (prisma as any).product.findMany.mockResolvedValue([]);
 
-    const result = await service.findAll({});
+    const result = await service.findAll({}, user);
 
     expect(result.meta).toEqual({
       page: 1,
@@ -113,10 +124,95 @@ describe('ProductsService', () => {
     (prisma as any).product.count.mockResolvedValue(1);
     (prisma as any).product.findMany.mockResolvedValue([]);
 
-    await service.findAll({ upcCode: '123456789012' });
+    await service.findAll({ upcCode: '123456789012' }, user);
 
     const args = (prisma as any).product.findMany.mock.calls[0][0];
     expect(args.where.upcCode).toBe(BigInt('123456789012'));
+  });
+
+  it('busca por nombre y por prefijo de UPC', async () => {
+    const { service, prisma } = buildService();
+    (prisma as any).product.count.mockResolvedValue(1);
+    (prisma as any).product.findMany.mockResolvedValue([]);
+
+    await service.findAll({ search: '778100' }, user);
+
+    const args = (prisma as any).product.findMany.mock.calls[0][0];
+    const conditions = args.where.AND[0].OR;
+    expect(conditions).toHaveLength(2);
+    expect(conditions[0].upcDescription.contains).toBe('778100');
+    expect(conditions[1].upcCode.gte).toBe(BigInt('778100000000'));
+    expect(conditions[1].upcCode.lte).toBe(BigInt('778100999999'));
+  });
+
+  it('busca solo por nombre cuando no hay dígitos', async () => {
+    const { service, prisma } = buildService();
+    (prisma as any).product.count.mockResolvedValue(1);
+    (prisma as any).product.findMany.mockResolvedValue([]);
+
+    await service.findAll({ search: 'leche' }, user);
+
+    const args = (prisma as any).product.findMany.mock.calls[0][0];
+    const conditions = args.where.AND[0].OR;
+    expect(conditions).toHaveLength(1);
+    expect(conditions[0].upcDescription.contains).toBe('leche');
+  });
+
+  it('permite al admin consultar productos en revisión', async () => {
+    const { service, prisma } = buildService();
+    (prisma as any).product.count.mockResolvedValue(4);
+    (prisma as any).product.findMany.mockResolvedValue([]);
+
+    const result = await service.findAll(
+      { status: ProductStatus.NEEDS_REVIEW },
+      user,
+    );
+
+    expect(result.meta.total).toBe(4);
+    const args = (prisma as any).product.findMany.mock.calls[0][0];
+    expect(args.where.status).toBe(ProductStatus.NEEDS_REVIEW);
+  });
+
+  it('bloquea la revisión al manager', async () => {
+    const { service } = buildService();
+    await expect(
+      service.findAll({ status: ProductStatus.NEEDS_REVIEW }, managerUser),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('permite al admin ver un producto en revisión', async () => {
+    const { service, prisma } = buildService();
+    (prisma as any).product.findUnique.mockResolvedValue({
+      id: 5,
+      sourceLine: 91,
+      upcCode: null,
+      upcDescription: '',
+      dateAdded: null,
+      updatedDate: null,
+      addedBy: '',
+      modifiedBy: '',
+      status: ProductStatus.NEEDS_REVIEW,
+      warnings: ['subcategoria_vacia'],
+      subCategory: null,
+    });
+
+    const result = await service.findOne(5, user);
+
+    expect(result.status).toBe(ProductStatus.NEEDS_REVIEW);
+    expect(result.warnings).toEqual(['subcategoria_vacia']);
+    expect(result.upcCode).toBeNull();
+  });
+
+  it('oculta un producto en revisión al manager', async () => {
+    const { service, prisma } = buildService();
+    (prisma as any).product.findUnique.mockResolvedValue({
+      id: 5,
+      status: ProductStatus.NEEDS_REVIEW,
+    });
+
+    await expect(service.findOne(5, managerUser)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 
   it('rechaza un UPC duplicado en el catálogo activo', async () => {

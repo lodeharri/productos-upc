@@ -1,10 +1,13 @@
+import { ProductStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
   Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -35,4 +38,13 @@ export class ProductQueryDto {
     message: 'upcCode debe ser un número de 12 dígitos',
   })
   upcCode?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @IsOptional()
+  @IsEnum(ProductStatus)
+  status?: ProductStatus;
 }

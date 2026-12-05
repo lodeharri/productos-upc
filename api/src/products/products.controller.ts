@@ -27,13 +27,19 @@ export class ProductsController {
   constructor(private readonly products: ProductsService) {}
 
   @Get()
-  findAll(@Query() query: ProductQueryDto) {
-    return this.products.findAll(query);
+  findAll(
+    @Query() query: ProductQueryDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.products.findAll(query, user);
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.products.findOne(id);
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.products.findOne(id, user);
   }
 
   @Post()
